@@ -1,6 +1,6 @@
 # Word Drop: Project Status and Roadmap
 
-*Written 23 November 2026, after the "prototype V1" commit. Updated 25 November 2026 after the M0 code work, and again after the first ten playtest games (M1 feedback, section 2.8). This is the engineering status and plan. The game design itself lives in `docs/GDD.md` (the GDD). The project rules live in `.cursor/rules/word-drop.mdc`. Credits and licences are in `CREDITS.md`.*
+*Written 23 November 2026, after the "prototype V1" commit. Updated 25 November 2026 after the M0 code work, after the first ten playtest games (M1 feedback, section 2.8), and again after M2 (the screen logic moved out of Phaser, section 2.3). This is the engineering status and plan. The game design itself lives in `docs/GDD.md` (the GDD). The project rules live in `.cursor/rules/word-drop.mdc`. Credits and licences are in `CREDITS.md`.*
 
 *Update this file at the end of each milestone: tick things off, move finished items into section 2, and add new findings to section 4.*
 
@@ -24,12 +24,12 @@
 | Game rules (`src/core`) | Done and tested (minimum word length 3, bad-run penalties, Scrabble letter frequencies, free fillers, fixed fall speed). Missing: game modes (Daily, Limited pool). |
 | Playable screen (Phaser) | Done as a first version: board, touch buttons, powerups, pause, shovel, game over, animations, sound. Checked by hand in a desktop browser only, not yet on the S23. |
 | Word list | **Added** (`enable.txt` plus two spare lists, all identical to upstream). Loads and filters correctly in tests (about 80,600 words of 3 to 8 letters). Not yet played with by hand, which is M1. |
-| Quality gates | TypeScript `strict` on, 190 tests in 12 files (including architecture guards), CI workflow written (needs your first push to run). |
+| Quality gates | TypeScript `strict` on, 331 tests in 17 files (including architecture guards and screen-logic tests), CI workflow written (needs your first push to run). |
 | Saved data | Best score is saved. Streak and settings are only a data shape, with no logic. |
 | Menu, Daily mode, tutorial, settings | Not started. |
 | Web deployment, installable web app | Not started. |
 | Android (Capacitor, cloud build, Play) | Not started. |
-| Automated tests for the screen code | None, because the logic is tangled with Phaser. Section 5 and milestone M2 fix this. |
+| Automated tests for the screen code | **Done in M2.** Pause, shovel, restart, gravity timing and game over are plain code in `src/game/logic/` with tests. The Phaser files only draw. |
 
 **Where you are in the GDD schedule:** the Week 1 items are done except "load a real word list" and "touch controls working on your S23" (built, untested on the phone). Roughly half of Week 2 (board, HUD, powerup buttons, theme, sound, pause, game over) is also built.
 
@@ -50,7 +50,7 @@ src/storage   Saved data (localStorage today, swappable).
 src/main.ts   Entry point: starts the Phaser game.
 ```
 
-The data flow is one loop: a player action (touch, key) or a gravity tick goes into `step(state, action)` in core, which returns the new state. `Play.ts` then compares the old and new state to decide which animation and sound to trigger, and the views redraw from the new state.
+The data flow is one loop: a player action (touch, key) or a gravity tick goes into `step(state, action)` in core, which returns the new state. A `PlaySession` (`src/game/logic/session.ts`, no Phaser) owns that loop: it calls `step`, compares the old and new state (`events.ts`) and hands `Play.ts` a list of events (animations and sounds) plus how much to redraw. The scene and views only draw what the session says.
 
 ### 2.2 Core (`src/core`)
 
@@ -74,17 +74,20 @@ Game rules implemented in core match the rules file: closed-word scoring in both
 | --- | --- |
 | `main.ts` | Creates the Phaser game: 360x640, scale to fit, three simultaneous touch points. |
 | `scenes/Boot.ts` | Loads the word list (if present), builds the dictionary, waits for the web font, starts Play. |
-| `scenes/Play.ts` | The play screen. Sends player input to `step`, schedules gravity, handles pause, armed shovel and restart confirmation, triggers animation and sound, saves the best score at game over. |
+| `scenes/Play.ts` | The play screen, now thin (about 100 lines, no decisions). Forwards keys, button presses, board taps and the frame clock to the `PlaySession`, plays the events it returns (animations, sounds, changing scene) and redraws the board, buttons and header from it. |
 | `scenes/GameOver.ts` | Final score, best score or "NEW BEST", Play again button. |
 | `scenes/Menu.ts` | **Empty placeholder**, not in the scene list. |
 | `views/BoardView.ts` | 80 cell tiles plus the falling piece. Green for scored words, yellow for valid open words. Landing squash, word pulse, shovel pop, piece glide. |
 | `views/TileView.ts` | One tile: empty, premium, letter (with its points in the corner, and a red border when it is in a bad run), filler, falling piece (accent border and glow). |
-| `views/Buttons.ts` | `Button` (reacts on touch-down, pressed look, hold-to-repeat, dims when unavailable, can show letters with subscript points) and `ControlPanel` (Vowel / Consonant / Filler row, Wildcard / Peek / Freeze / Shovel row, Left / Down / Right row). |
-| `views/HUD.ts` | Score with count-up animation, status text (PAUSED, TAP A TILE, TAP AGAIN, FROZEN), pause and restart buttons. |
+| `views/Buttons.ts` | `Button` (reacts on touch-down, pressed look, hold-to-repeat, dims when unavailable, can show letters with subscript points) and `ControlPanel`, which builds the ten buttons in three rows from `theme.ts` and draws the states that `controlStates` returns. A press is passed on as a command. |
+| `views/HUD.ts` | Score with count-up animation, status text, pause and restart buttons. Draws a `HudModel` from the session; it decides nothing. |
 | `views/text.ts` | Shared text helper (font, high-density rendering). |
-| `logic/labels.ts` | First piece of the M2 refactor: plain functions (no Phaser) for what the screen shows: pool button letters with points, powerup captions, filler caption, which letters are scored, open or in a bad run. Tested in `labels.test.ts`. |
+| `logic/session.ts` | `PlaySession`: the play screen's brain. Holds the state, evaluation, `paused`, `shovelArmed`, `restartArmed`, `ending` and the gravity timer. `frame(deltaMs)`, `act`, `togglePause`, `toggleShovel`, `tapCell`, `restart` and `press(command)` each return an `Update` (events to play, and a `none`, `still` or `animated` redraw). Also gives the button states, the header model and the status text, and saves the best score at game over. Takes the dictionary, a store and a seed. Tested in `session.test.ts`. |
+| `logic/events.ts` | `describeChange(before, after, action, previousWords, words)`: the list of things that just happened (landed, word scored with its pulse size, one chime sized by the longest new word, shoveled, switched, powerup). Empty for an invalid action. Tested in `events.test.ts`. |
+| `logic/controls.ts` | What each of the ten buttons shows and whether it is selected or disabled (`controlStates`), plus what each button and key does (`BUTTON_COMMANDS`, `KEY_BINDINGS`). Tested in `controls.test.ts`. |
+| `logic/labels.ts` | Plain functions (no Phaser) for what the screen shows: pool button letters with points, powerup captions, filler caption, which letters are scored, open or in a bad run. Tested in `labels.test.ts`. |
 | `dictionary.ts` | Turns the word list text into a core dictionary; warns in the console if it is missing. |
-| `ui/theme.ts` | Palette B "Night Grid" from `NightGrid.dc.html`, layout numbers, helpers `cellCenter` and `cellAtPoint`. |
+| `ui/theme.ts` | Palette B "Night Grid" from `NightGrid.dc.html`, layout numbers (including the button rows and header buttons, via `rowRects`), helpers `cellCenter` and `cellAtPoint`. Layout is tested in `theme.test.ts`. |
 
 **Controls**
 
@@ -98,13 +101,16 @@ Game rules implemented in core match the rules file: closed-word scoring in both
 | Pause | Pause button | P or Esc |
 | Restart | Restart button, twice within 2 seconds | none |
 
-**Behaviours decided in the view layer** (not rules, but worth reviewing):
+**Behaviours decided by the session** (`logic/session.ts`; not game rules, but locked in by tests since M2, so tell me before they change):
 
 - Pause and the armed shovel work by not sending gravity ticks. The board stays visible while paused, so the player can plan.
 - Pressing any button other than Pause and Restart ends a pause or cancels the armed shovel, and performs that button's action. This follows the GDD ("any other button resumes").
 - Tapping an empty cell with the shovel armed does nothing and keeps it armed.
+- Pressing Pause while the shovel is armed only cancels the shovel (the game then runs).
+- A tap in the 4 px gap between two tiles picks the nearer tile (`cellAtPoint`), so the shovel is easy to aim. Only taps outside the board are ignored. (The old comment said gaps return null; the code never did. The comment was fixed, the behaviour kept.)
+- At game over all ten buttons dim for the 0.7 s before the Game Over screen. This is the only visible change in M2, and the buttons did nothing at that point anyway.
 - A full restart needs two taps within 2 seconds so a stray tap cannot lose a game.
-- Every Classic game uses a new random seed (the view uses `Math.random`, which is allowed outside core).
+- Every Classic game uses a new random seed (`Play.ts` uses `Math.random`, which is allowed outside core, and gives the seed to the session).
 - Game over waits 0.7 s so the last landing animation finishes. The Game Over screen ignores Space and Enter for 0.8 s so a held key cannot skip it.
 
 ### 2.4 Audio (`src/audio`)
@@ -117,7 +123,7 @@ Six synthesized effects: land (soft thunk), score (rising chime, one note more f
 
 ### 2.6 Tests
 
-190 tests in 12 files, all passing (about 4 seconds). Run with `npm test`.
+331 tests in 17 files, all passing (about 4 seconds). Run with `npm test`.
 
 | File | Covers |
 | --- | --- |
@@ -127,6 +133,11 @@ Six synthesized effects: land (soft thunk), score (rising chime, one note more f
 | `core/replay.test.ts` | Same seed and actions give the same state, JSON round trip, a golden game that fails if any rule changes by accident. (`core/testkit.ts` builds the random action lists.) |
 | `architecture.test.ts` | The rules file as tests: core is pure, colours only in `theme.ts`, `localStorage` only in `src/storage`, no `any`. |
 | `game/logic/labels.test.ts` | The screen decisions in `labels.ts`: subscript letters, parentheses, "free", which letters are marked, tile fill color (premium wins), shovel caption. |
+| `game/logic/events.test.ts` | `describeChange`: a landing only when `placed` goes up, a word only when newly closed, the chime length, shovel, switch and powerup events, nothing for an invalid action. |
+| `game/logic/controls.test.ts` | `controlStates` (left-behind types, wildcard rules, peek and freeze active, peek's extra letter, armed shovel, no piece disables everything) and the command and key tables. |
+| `game/logic/session.test.ts` | `PlaySession`: gravity interval and no speed-up, timer reset on switch and landing, pause, shovel, restart, status text, game over with a fake store, and the instant Game Over investigation (section 4.3). |
+| `ui/theme.test.ts` | `cellAtPoint` and `cellCenter` for every cell, gaps and outside the board, 44 px touch targets, and the layout fitting in 640 px without overlap. |
+| `storage/storage.test.ts` | `load` and `save` with a fake `localStorage`: defaults, corrupted JSON, older saves, a fresh object per load, round trip. |
 | `game/wordlists.test.ts` | The real files in `public/words` and `data/wordlists`: counts, plain a-z, and the dictionary built from `enable.txt` (3 to 8 letters). |
 
 ### 2.7 Project setup
@@ -220,7 +231,7 @@ None open. Both items below were resolved in M0:
 
 | Item | Priority | Detail |
 | --- | --- | --- |
-| Unexplained instant Game Over in one browser test | High | In a scripted test (reload, then send key events for wildcard, left, drop) the game ended with score 0 almost immediately. I could not reproduce or explain it before the dev server was stopped. It may be an artifact of sending synthetic events during scene start, but it must be ruled out. Plan: reproduce with a controller test (M2), then on the phone (M3). |
+| Unexplained instant Game Over in one browser test | Medium (was High) | In a scripted test (reload, then send key events for wildcard, left, drop) the game ended with score 0 almost immediately. **M2 result: not reproducible in the logic.** `session.test.ts` runs wildcard, left, drop for 300 seeds, doubled key presses, and a 2-minute first frame: never over. A game only ends when every column is full, which takes 80 landings and 440 soft drops, so a script that sends many `drop` events fills the board in an instant. That is the likeliest explanation. Also checked: Phaser removes keyboard listeners when a scene shuts down, so a restart cannot double the keys, and a long frame gives one gravity tick, not a burst. What no Vitest test can rule out is something in Phaser or the browser itself, so keep the phone check in M3: if a real game ends within a few seconds of starting, note what was pressed. |
 | Audio may stay silent on iPhone | Medium | Code fixed in M0: the unlock now also listens to `touchend` and `click`. Still unverified without an iPhone. |
 | Blurry rendering on high-density phone screens | Medium | The canvas is 360x640 and scaled up by CSS, so shapes may look soft on the S23 (text is already rendered at screen density). Needs a look on the phone, then probably rendering the canvas at 2x or 3x. |
 | Empty bars on tall phones | Medium | The S23 screen is taller than 16:9, and "scale to fit" leaves empty bands above and below the game. Options: leave it, or make the canvas height adapt and spread the layout. |
@@ -255,7 +266,7 @@ You asked to rely on Vitest rather than the browser. That works well for core, a
    - Fake browser storage: use `vi.stubGlobal('localStorage', ...)` instead of adding `jsdom`.
    - Random testing: use core's own seeded `createRng`, not a library.
 
-### 5.2 What exists (190 tests, 12 files)
+### 5.2 What exists (331 tests, 17 files)
 
 See section 2.6 for the file-by-file list. Done in M0: `board`, `pieces`, `config`, `replay` and `invariants` tests, the architecture guards, the extra scoring and words tests, and the word list test.
 
@@ -272,9 +283,9 @@ See section 2.6 for the file-by-file list. Done in M0: `board`, `pieces`, `confi
 
 Done in `src/game/wordlists.test.ts`: all three files have the expected word counts, `enable.txt` and `freq-word.txt` are plain a-z, the dictionary built from `enable.txt` knows ordinary words, rejects non-words and 2-letter words, drops words over 8 letters, answers wildcard questions and has a sensible size, and a missing or HTML file gives an empty dictionary. A blocklist test is only needed if a blocklist is added (planned after M8).
 
-### 5.5 Screen-logic tests (need the M2 refactor first)
+### 5.5 Screen-logic tests (done in M2)
 
-Extract these from `Play.ts`, `Buttons.ts` and `theme.ts` into `src/game/logic/` (no Phaser imports):
+Extracted from `Play.ts`, `Buttons.ts`, `HUD.ts` and `theme.ts` into `src/game/logic/` (no Phaser imports). The table is the original plan; where the build differs, the note under it says so.
 
 | New module | What it holds | Tests |
 | --- | --- | --- |
@@ -285,9 +296,18 @@ Extract these from `Play.ts`, `Buttons.ts` and `theme.ts` into `src/game/logic/`
 | `storage` | `load` and `save`. | Missing key gives defaults. Corrupted JSON gives defaults. Older saves missing a field get defaults for it. `load` returns a fresh object each call. (Needs `vi.stubGlobal('localStorage', ...)`; can be written before M2 since `storage` does not depend on Phaser.) |
 | `dictionary.ts` | `buildDictionary`. | Covered in M0 by `wordlists.test.ts` (empty text, HTML text, real list). |
 
+**Where the build differs from the plan above:**
+
+- `describeChange` takes a fifth argument, the words found after the action, because it cannot know them from the two states alone. It also returns a single `chime` event (the longest new word) next to one `wordScored` event per word.
+- `session.ts` does not "speed up": the fall speed is fixed since M1, so the test checks that it does *not* change as the board fills.
+- Every session method returns an `Update` (`events` and `redraw`). The session also counts the 2 s restart window and the 0.7 s game over wait from the frame times it is given, so there are no timers in Phaser code, and tests need no fake clock.
+- Button and key mappings (`BUTTON_COMMANDS`, `KEY_BINDINGS`) moved into `controls.ts`, and `rowRects` and the header button positions moved into `theme.ts`, because the 44 px layout tests need them.
+- **`cellAtPoint` does not return null for a point in a gap.** A gap point goes to the nearer tile, which makes the shovel easier to aim. The plan said null, but the code never did that, so the test pins the real behaviour. Null is returned outside the board. Say if you want the strict version.
+- With no piece (game over) all ten buttons are disabled, as the plan said. Before M2 only some were.
+
 ### 5.6 Architecture guard tests (done in M0)
 
-`src/architecture.test.ts` turns the rules file into tests, so Cursor or a future you cannot quietly break them. It checks that core imports no Phaser or browser APIs and uses no `Math.random`, `Date.now` or `new Date`; that hex colours appear only in `src/ui/theme.ts`; that only `src/storage` touches `localStorage`; and that no file uses `any`. It was proven not to be vacuous by adding a deliberate violation and watching it fail. Still open: a check that `src/game` and `src/ui` do not define their own letter values or scoring (hard to test exactly).
+`src/architecture.test.ts` turns the rules file into tests, so Cursor or a future you cannot quietly break them. It checks that core imports no Phaser or browser APIs and uses no `Math.random`, `Date.now` or `new Date`; that hex colours appear only in `src/ui/theme.ts`; that only `src/storage` touches `localStorage`; and that no file uses `any`. Since M2 it also checks rule 3: `src/game/logic` imports no Phaser and no browser globals, and scenes and views call no `step`, `evaluate` or `createGame`, read no rule constants (fall interval, costs, restart and game over delays), save nothing, and `Play.ts` and `HUD.ts` use no timers. The checks were proven not to be vacuous by adding a deliberate violation and watching them fail. Still open: a check that `src/game` and `src/ui` do not define their own letter values or scoring (hard to test exactly).
 
 ### 5.7 What stays manual
 
@@ -367,13 +387,16 @@ So, there's a 12/(12 + 9 + 9 + 8 + 4 + 1) chance of getting an "E". Y is counted
 
 **Goal:** the logic in `Play.ts` can be tested in Vitest (section 5.5).
 
-- **Code**
-  - Extract `events.ts`, `controls.ts` and `session.ts` into `src/game/logic/`.
-  - Make `Play.ts`, `Buttons.ts` and `HUD.ts` thin: they ask the session what to do and draw it.
-  - Write all the tests from section 5.5, including the `theme.ts` layout tests and storage tests.
-  - Add a reproduction test for the instant Game Over bug, if it turns out to be real.
-- **You:** review the pause, shovel and restart behaviours listed in section 2.3 and tell me if any should change before they are locked in by tests.
-- **Done when:** no behaviour changed, `npm test` covers pause, shovel, restart, gravity and game over, and the Phaser files contain no decisions.
+**Status: code done (26 November 2026).** 331 tests pass, `npm run build` passes, and a quick desktop browser check (pause, switch, armed shovel) looks the same as before. Still to do: your review of the behaviours below.
+
+- **Code (all done)**
+  - [x] Extract `events.ts`, `controls.ts` and `session.ts` into `src/game/logic/`.
+  - [x] Make `Play.ts`, `Buttons.ts` and `HUD.ts` thin: they ask the session what to do and draw it. `Play.ts` went from about 220 to about 100 lines.
+  - [x] Write all the tests from section 5.5, including the `theme.ts` layout tests and storage tests.
+  - [x] Reproduction test for the instant Game Over bug: it is **not reproducible** in the logic (section 4.3), so the tests rule the causes out instead.
+  - [x] Architecture guards for "the Phaser files contain no decisions" (section 5.6).
+- **You:** review the pause, shovel and restart behaviours listed in section 2.3 and tell me if any should change; they are now locked in by tests. Two small points to confirm: a tap in a gap between tiles picks the nearer tile (the old comment claimed null), and all buttons dim during the 0.7 s game over wait.
+- **Done when:** no behaviour changed, `npm test` covers pause, shovel, restart, gravity and game over, and the Phaser files contain no decisions. Met, apart from the one visible dimming change noted above.
 
 ### M3: Phone playtest and feel (GDD Week 2 to 3)
 
@@ -490,7 +513,7 @@ M0 and M1 are one or two sessions each. M2 is one or two sessions. M3 depends on
 | 2 | ~~Where the GDD lives~~ **Decided: `docs/GDD.md`.** | done |
 | 3 | ~~Word lists~~ **Decided:** no blocklist for now (single-player; revisit after M8). Unused lists moved to `data/wordlists/`. | done |
 | 12 | Project licence for your own code (MIT, all rights reserved, other)? Not needed to play, but needed before the repository is made public. | before M6 |
-| 4 | Should the board stay visible while paused (current), or be hidden to prevent planning during a pause? | M2 |
+| 4 | Should the board stay visible while paused (current), or be hidden to prevent planning during a pause? (Built and tested as visible. Changing it is now a one-line change in `Play.ts` plus a test.) | M2 review |
 | 5 | Shovel: allow it below 5 points (current), or lock it until you have enough? Should tiles above fall (current) or leave a gap? | M3 |
 | 6 | Is Night Grid the final palette? Do you want a light variant derived from it? | M5 |
 | 7 | Daily rules: practice replays, streak counted on play or finish, and which date defines "today"? | M4 |
@@ -526,7 +549,7 @@ word-drop/
       main.ts, dictionary.ts         done (wordlists.test.ts checks the real files)
       scenes/ Boot, Play, GameOver   done;  Menu = empty placeholder
       views/  BoardView, TileView, Buttons, HUD, text   done
-      logic/                         labels.ts (done, tested); M2 adds events, controls, session
+      logic/                         labels, events, controls, session + their tests (done, M2)
     ui/
       theme.ts                       done
       NightGrid.dc.html              design reference (not loaded by the game)

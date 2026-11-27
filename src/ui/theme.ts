@@ -64,6 +64,35 @@ export const LAYOUT = {
   moveY: 574,
   moveH: 48,
   rowGap: 8,
+  /** The powerup row has four buttons, so its gap is smaller to keep them wide. */
+  powerGap: 6,
+} as const;
+
+/** X of the two header buttons. Restart sits left of Pause with a small gap. */
+export const HEADER_BUTTONS = {
+  pauseX: GAME_W - PAD_X - TOUCH,
+  restartX: GAME_W - PAD_X - TOUCH - 6 - TOUCH,
+} as const;
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Evenly spaced rectangles across the content width (between the side margins), for one row of buttons. */
+export function rowRects(count: number, y: number, h: number, gap: number): Rect[] {
+  const total = GAME_W - PAD_X * 2;
+  const w = (total - gap * (count - 1)) / count;
+  return Array.from({ length: count }, (_, i) => ({ x: PAD_X + i * (w + gap), y, w, h }));
+}
+
+/** The three button rows under the board, in the same order as the screen. */
+export const BUTTON_ROWS = {
+  switch: rowRects(3, LAYOUT.switchY, LAYOUT.switchH, LAYOUT.rowGap),
+  power: rowRects(4, LAYOUT.powerY, LAYOUT.powerH, LAYOUT.powerGap),
+  move: rowRects(3, LAYOUT.moveY, LAYOUT.moveH, LAYOUT.rowGap),
 } as const;
 
 /** Centre of a board cell, in canvas pixels. */
@@ -74,7 +103,11 @@ export function cellCenter(row: number, col: number): { x: number; y: number } {
   };
 }
 
-/** Board cell under a canvas point, or null if the point is in a gap or outside the board. */
+/**
+ * Board cell under a canvas point, or null if the point is outside the board.
+ * A point in the gap between two cells goes to the nearer one (each cell's touch area grows by
+ * half a gap), so a tap that lands between tiles still picks one for the shovel.
+ */
 export function cellAtPoint(x: number, y: number): { row: number; col: number } | null {
   const step = CELL + GAP;
   const col = Math.floor((x - LAYOUT.boardX + GAP / 2) / step);

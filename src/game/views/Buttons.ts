@@ -1,10 +1,9 @@
 import type Phaser from 'phaser';
-import { FILLER_COST, SHOVEL_COST } from '../../core/config';
-import { buttonPreview } from '../../core/pieces';
-import { fillerCaption, poolLetters, powerupCaptions } from '../logic/labels';
+import { BUTTON_COMMANDS } from '../logic/controls';
+import type { Command, ControlId, ControlState } from '../logic/controls';
 import type { PoolLetter } from '../logic/labels';
-import type { Action, GameState, SwitchTarget } from '../../core/types';
-import { EDGE, GAME_W, hex, LAYOUT, PAD_X, PALETTE, POINTS_SIZE, RADIUS } from '../../ui/theme';
+import { BUTTON_ROWS, EDGE, hex, PALETTE, POINTS_SIZE, RADIUS } from '../../ui/theme';
+import type { Rect } from '../../ui/theme';
 import { makeLabel } from './text';
 
 export type IconName = 'pause' | 'restart' | 'left' | 'right' | 'down';
@@ -23,18 +22,8 @@ export interface ButtonOptions {
   repeat?: { delay: number; interval: number };
 }
 
-export interface ButtonState {
-  /** Small caption. With `bottom` it sits above the big text. */
-  top?: string;
-  /** Large text under the caption (a letter, a number). */
-  bottom?: string;
-  /** Letters shown big under the caption, each with its points as a small subscript. Used instead of `bottom`. */
-  pool?: PoolLetter[];
-  /** Selected: drawn with the accent border. */
-  on?: boolean;
-  /** Dimmed and ignores touches. */
-  disabled?: boolean;
-}
+/** What a button shows. Decided in logic/controls.ts; the button only draws it. */
+export type ButtonState = ControlState;
 
 /** Most letters a pool button shows at once: the next one, and the one after it while peek is on. */
 const MAX_POOL_LETTERS = 2;
@@ -205,69 +194,37 @@ export class Button {
 
 const degToRad = (deg: number): number => (deg * Math.PI) / 180;
 
-export interface ControlHandlers {
-  /** Sends a player action to the game. */
-  act(action: Action): void;
-  /** Arms the shovel (which pauses the game), or cancels it when it is already armed. */
-  toggleShovel(): void;
-}
+/** How long a button is held before it repeats, and how often after that (feel, not rules). */
+const REPEAT: Partial<Record<ControlId, { delay: number; interval: number }>> = {
+  left: { delay: 220, interval: 75 },
+  down: { delay: 180, interval: 50 },
+  right: { delay: 220, interval: 75 },
+};
 
-/** Evenly spaced rectangles across the content width, for one row of buttons. */
-function rowRects(count: number, y: number, h: number, gap: number): { x: number; y: number; w: number; h: number }[] {
-  const total = GAME_W - PAD_X * 2;
-  const w = (total - gap * (count - 1)) / count;
-  return Array.from({ length: count }, (_, i) => ({ x: PAD_X + i * (w + gap), y, w, h }));
-}
+const ICONS: Partial<Record<ControlId, IconName>> = { left: 'left', down: 'down', right: 'right' };
 
 /** The three rows under the board: piece type, powerups, and move/drop. */
 export class ControlPanel {
-  private readonly vowel: Button;
-  private readonly consonant: Button;
-  private readonly filler: Button;
-  private readonly wildcard: Button;
-  private readonly peek: Button;
-  private readonly freeze: Button;
-  private readonly shovel: Button;
+  private readonly buttons = {} as Record<ControlId, Button>;
 
-  constructor(scene: Phaser.Scene, h: ControlHandlers) {
-    const gap = LAYOUT.rowGap;
-    const sw = (to: SwitchTarget) => (): void => h.act({ type: 'switch', to });
-
-    const [v, c, f] = rowRects(3, LAYOUT.switchY, LAYOUT.switchH, gap);
-    this.vowel = new Button(scene, { ...v!, onPress: sw('vowel') });
-    this.consonant = new Button(scene, { ...c!, onPress: sw('consonant') });
-    this.filler = new Button(scene, { ...f!, onPress: sw('filler') });
-
-    const [wi, pe, fr, sh] = rowRects(4, LAYOUT.powerY, LAYOUT.powerH, 6);
-    this.wildcard = new Button(scene, { ...wi!, onPress: () => h.act({ type: 'wildcard' }) });
-    this.peek = new Button(scene, { ...pe!, onPress: () => h.act({ type: 'peek' }) });
-    this.freeze = new Button(scene, { ...fr!, onPress: () => h.act({ type: 'freeze' }) });
-    this.shovel = new Button(scene, { ...sh!, onPress: () => h.toggleShovel() });
-
-    const [l, d, r] = rowRects(3, LAYOUT.moveY, LAYOUT.moveH, gap);
-    new Button(scene, { ...l!, icon: 'left', onPress: () => h.act({ type: 'moveLeft' }), repeat: { delay: 220, interval: 75 } });
-    new Button(scene, { ...d!, icon: 'down', onPress: () => h.act({ type: 'drop' }), repeat: { delay: 180, interval: 50 } });
-    new Button(scene, { ...r!, icon: 'right', onPress: () => h.act({ type: 'moveRight' }), repeat: { delay: 220, interval: 75 } });
+  /** Every press is handed to `press` as a command; the session decides what it means. */
+  constructor(scene: Phaser.Scene, press: (command: Command) => void) {
+    const rows: [ControlId[], Rect[]][] = [
+      [['vowel', 'consonant', 'filler'], BUTTON_ROWS.switch],
+      [['wildcard', 'peek', 'freeze', 'shovel'], BUTTON_ROWS.power],
+      [['left', 'down', 'right'], BUTTON_ROWS.move],
+    ];
+    for (const [ids, rects] of rows) {
+      ids.forEach((id, i) => {
+        const rect = rects[i];
+        if (!rect) return;
+        this.buttons[id] = new Button(scene, { ...rect, icon: ICONS[id], repeat: REPEAT[id], onPress: () => press(BUTTON_COMMANDS[id]) });
+      });
+    }
   }
 
-  /** Refreshes captions, the selected button and which buttons are available. */
-  update(state: GameState, shovelArmed: boolean): void {
-    const piece = state.piece;
-    const preview = buttonPreview(state);
-    // While peek is on, each pool also shows the letter after the next one.
-    const peeking = state.peekDropsLeft > 0;
-    const captions = powerupCaptions(state.charges);
-    const left = (to: SwitchTarget): boolean => piece === null || piece.left.includes(to);
-
-    this.vowel.update({ top: 'Vowel', pool: poolLetters(preview.vowel, peeking), on: piece?.kind === 'vowel', disabled: left('vowel') });
-    this.consonant.update({ top: 'Consonant', pool: poolLetters(preview.consonant, peeking), on: piece?.kind === 'consonant', disabled: left('consonant') });
-    this.filler.update({ top: 'Filler', bottom: fillerCaption(FILLER_COST), on: piece?.kind === 'filler', disabled: left('filler') });
-
-    const isWild = piece?.kind === 'wildcard';
-    const canWild = piece !== null && (piece.kind === 'vowel' || piece.kind === 'consonant') && state.charges.wildcard > 0;
-    this.wildcard.update({ top: captions.wildcard, bottom: undefined, on: isWild, disabled: !isWild && !canWild });
-    this.peek.update({ top: captions.peek, bottom: undefined, on: peeking, disabled: state.charges.peek < 1 });
-    this.freeze.update({ top: captions.freeze, bottom: undefined, on: state.freezeTicksLeft > 0, disabled: state.charges.freeze < 1 });
-    this.shovel.update({ top: `Shovel \u2212${SHOVEL_COST}`, bottom: undefined, on: shovelArmed, disabled: false });
+  /** Draws the state of every button, as decided by controlStates. */
+  update(states: Record<ControlId, ControlState>): void {
+    for (const id of Object.keys(this.buttons) as ControlId[]) this.buttons[id].update(states[id]);
   }
 }

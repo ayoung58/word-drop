@@ -57,6 +57,37 @@ describe('rule 2: src/core is deterministic', () => {
   });
 });
 
+describe('rule 3: the screen draws state and sends actions, it does not decide', () => {
+  const inLogic = (path: string): boolean => path.startsWith('/src/game/logic/');
+  const phaserFiles = (path: string): boolean => path.startsWith('/src/game/scenes/') || path.startsWith('/src/game/views/');
+
+  it('keeps src/game/logic free of Phaser and of browser globals, so Vitest can run it', () => {
+    expect(offenders(inLogic, /from\s+['"]phaser['"]/)).toEqual([]);
+    expect(offenders(inLogic, /\b(window|document|localStorage|sessionStorage|navigator|AudioContext)\b/)).toEqual([]);
+  });
+
+  it('keeps time and randomness out of src/game/logic (the scene passes in the clock and the seed)', () => {
+    expect(offenders(inLogic, /Math\.random|Date\.now|new Date\(|performance\.now|setTimeout|setInterval/)).toEqual([]);
+  });
+
+  it('does not let scenes and views call core directly: no step, evaluate or createGame, and no saving', () => {
+    expect(offenders(phaserFiles, /\b(step|evaluate|createGame)\s*\(/)).toEqual([]);
+    // Play only hands the storage module to the session; it never reads or writes saved data itself.
+    expect(offenders(phaserFiles, /\bstorage\.(load|save)\b|\bsave\s*\(/)).toEqual([]);
+  });
+
+  it('does not let scenes and views read game rules constants', () => {
+    // (TileView still looks up a letter's points to print them on the tile; that is display, not scoring.)
+    expect(offenders(phaserFiles, /\b(FALL_INTERVAL_MS|SHOVEL_COST|FILLER_COST|MIN_WORD_LENGTH|START_CHARGES|RESTART_CONFIRM_MS|GAME_OVER_DELAY_MS)\b/)).toEqual([]);
+  });
+
+  it('does not let the play screen use timers: the session counts time from the frames it is given', () => {
+    // Button hold-to-repeat (Buttons.ts) is touch feel and only repeats a press, and the Game Over screen
+    // has its own short input guard, so neither is checked here.
+    expect(offenders((p) => p === '/src/game/scenes/Play.ts' || p === '/src/game/views/HUD.ts', /\bdelayedCall\b|\baddEvent\b|\bsetTimeout\b/)).toEqual([]);
+  });
+});
+
 describe('rule 4: colors live in src/ui/theme.ts', () => {
   it('has no hex color anywhere else', () => {
     // #rrggbb in strings and 0xrrggbb numbers. (Longer hex numbers, like rng constants, are not colors.)

@@ -1,13 +1,10 @@
 import type Phaser from 'phaser';
-import { GAME_W, LAYOUT, PAD_X, PALETTE, TOUCH } from '../../ui/theme';
+import { HEADER_BUTTONS, LAYOUT, PAD_X, PALETTE, TOUCH } from '../../ui/theme';
+import { PAUSE_COMMAND, RESTART_COMMAND } from '../logic/controls';
+import type { Command } from '../logic/controls';
+import type { HudModel } from '../logic/session';
 import { Button } from './Buttons';
-import { shovelPenaltyCaption } from '../logic/labels';
 import { makeLabel } from './text';
-
-export interface HudHandlers {
-  onPause: () => void;
-  onRestart: () => void;
-}
 
 /**
  * X-position of the shovel column. It sits to the right of the score number.
@@ -31,7 +28,7 @@ export class Hud {
   private counter: Phaser.Tweens.Tween | null = null;
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, h: HudHandlers) {
+  constructor(scene: Phaser.Scene, press: (command: Command) => void) {
     this.scene = scene;
     const top = LAYOUT.headerY;
 
@@ -43,16 +40,26 @@ export class Hud {
     this.shovelLabel = makeLabel(scene, SHOVEL_COL_X, top + 6, 'Shovel:', { size: 12, weight: 600 }).setOrigin(0, 0.5).setAlpha(0.8).setVisible(false);
     this.shovelAmount = makeLabel(scene, SHOVEL_COL_X, top + 28, '', { size: 20 }).setOrigin(0, 0.5).setVisible(false);
 
-    const pauseX = GAME_W - PAD_X - TOUCH;
-    const restartX = pauseX - 6 - TOUCH;
-    this.pauseButton = new Button(scene, { x: pauseX, y: top, w: TOUCH, h: TOUCH, icon: 'pause', onPress: h.onPause });
-    new Button(scene, { x: restartX, y: top, w: TOUCH, h: TOUCH, icon: 'restart', onPress: h.onRestart });
+    const { pauseX, restartX } = HEADER_BUTTONS;
+    this.pauseButton = new Button(scene, { x: pauseX, y: top, w: TOUCH, h: TOUCH, icon: 'pause', onPress: () => press(PAUSE_COMMAND) });
+    new Button(scene, { x: restartX, y: top, w: TOUCH, h: TOUCH, icon: 'restart', onPress: () => press(RESTART_COMMAND) });
 
     this.statusText = makeLabel(scene, restartX - 12, top + TOUCH / 2, '', { size: 12, weight: 600, color: PALETTE.accent }).setOrigin(1, 0.5);
   }
 
-  /** With `animate`, the number counts up (or down) to the new score and pops a little. */
-  setScore(score: number, animate: boolean): void {
+  /** Draws what the session says the header should show. With `animate`, the score counts up (or down) to its new value. */
+  render(model: HudModel, animate: boolean): void {
+    this.setScore(model.score, animate);
+    // Hidden until the shovel has been used at least once.
+    const visible = model.shovelCaption !== null;
+    this.shovelLabel.setVisible(visible);
+    this.shovelAmount.setVisible(visible).setText(model.shovelCaption ?? '');
+    this.pauseButton.update({ on: model.pauseOn });
+    this.statusText.setText(model.status);
+  }
+
+  /** The number counts up (or down) to the new score and pops a little. */
+  private setScore(score: number, animate: boolean): void {
     if (score === this.target) return;
     const from = this.shown;
     this.target = score;
@@ -81,21 +88,5 @@ export class Hud {
       this.scoreText.setScale(1);
       this.scene.tweens.add({ targets: this.scoreText, scale: 1.15, duration: 90, yoyo: true, ease: 'Quad.easeOut' });
     }
-  }
-
-  /** Shows or hides the shovel column. Hidden until the shovel has been used at least once. */
-  setShovelPenalty(spent: number): void {
-    const caption = shovelPenaltyCaption(spent);
-    const visible = caption !== null;
-    this.shovelLabel.setVisible(visible);
-    this.shovelAmount.setVisible(visible).setText(caption ?? '');
-  }
-
-  setStatus(text: string): void {
-    this.statusText.setText(text);
-  }
-
-  setPaused(paused: boolean): void {
-    this.pauseButton.update({ on: paused });
   }
 }
