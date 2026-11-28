@@ -2,29 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { setCell } from '../../core/board';
 import { BOARD_H, BOARD_W, FALL_INTERVAL_MS, SHOVEL_COST } from '../../core/config';
 import { createDictionary } from '../../core/words';
-import type { StoredData } from '../../storage';
 import { BUTTON_COMMANDS, PAUSE_COMMAND, RESTART_COMMAND } from './controls';
 import { GAME_OVER_DELAY_MS, PlaySession, RESTART_CONFIRM_MS } from './session';
 import type { Store, Update } from './session';
+import { fakeStore } from './testkit';
 
 const dict = createDictionary(['CAT', 'DOG', 'STARE']);
 
 /** Soft drops needed to fill the board: each piece falls less far as its column fills, 10 + 9 + ... + 1 per column. */
 const DROPS_TO_FILL = (BOARD_W * BOARD_H * (BOARD_H + 1)) / 2;
-
-/** A fake store that remembers every save, so tests need no browser storage. */
-function fakeStore(initial: Partial<StoredData> = {}): Store & { saves: StoredData[]; data: StoredData } {
-  const store = {
-    saves: [] as StoredData[],
-    data: { bestScore: 0, streak: 0, lastPlayedDate: '', ...initial } as StoredData,
-    load: (): StoredData => ({ ...store.data }),
-    save: (d: StoredData): void => {
-      store.data = { ...d };
-      store.saves.push({ ...d });
-    },
-  };
-  return store;
-}
 
 const make = (seed = 1, store: Store = fakeStore()): PlaySession => new PlaySession({ dict, store, seed });
 const piece = (s: PlaySession) => {
@@ -181,25 +167,47 @@ describe('pause', () => {
     expect(s.hud().pauseOn).toBe(true);
   });
 
-  it('is ended by any other button, which also does its action', () => {
+  it('fades the header and board only while the pause menu is open', () => {
+    const s = make();
+    expect(s.hud().faded).toBe(false);
+    s.togglePause();
+    expect(s.hud().faded).toBe(true);
+    s.togglePause();
+    expect(s.hud().faded).toBe(false);
+  });
+
+  it('does not fade for the armed shovel, which is a pause without a menu', () => {
+    const s = make();
+    s.toggleShovel();
+    expect(s.hud().faded).toBe(false);
+  });
+
+  // Changed in M4.1: pause now opens a menu over the buttons. The old rule ("any other button resumes and
+  // also does its action") would let a tap meant for the menu move the piece, so the game buttons are ignored.
+  it('ignores the game buttons while the pause menu is open: nothing moves, nothing resumes', () => {
     const s = make();
     s.togglePause();
     const col = piece(s).col;
-    const u = s.act({ type: 'moveLeft' });
-    expect(s.paused).toBe(false);
-    expect(piece(s).col).toBe(col - 1);
-    expect(u.redraw).toBe('animated');
-    s.frame(FALL_INTERVAL_MS);
-    expect(piece(s).row).toBe(1);
+    const before = JSON.stringify(s.state);
+    for (const u of [s.act({ type: 'moveLeft' }), s.press(BUTTON_COMMANDS.consonant), s.toggleShovel(), s.tapCell(9, 3)]) {
+      expect(u).toEqual({ events: [], redraw: 'none' });
+    }
+    expect(s.paused).toBe(true);
+    expect(s.menuOpen).toBe(true);
+    expect(piece(s).col).toBe(col);
+    expect(JSON.stringify(s.state)).toBe(before);
   });
 
-  it('is ended by a switch button, which switches', () => {
+  it('runs again, with the buttons working, once the menu is closed', () => {
     const s = make();
     s.togglePause();
-    const u = s.press(BUTTON_COMMANDS.consonant);
-    expect(s.paused).toBe(false);
-    expect(piece(s).kind).toBe('consonant');
-    expect(types(u)).toContain('switched');
+    s.togglePause();
+    expect(s.menuOpen).toBe(false);
+    const col = piece(s).col;
+    s.act({ type: 'moveLeft' });
+    expect(piece(s).col).toBe(col - 1);
+    s.frame(FALL_INTERVAL_MS);
+    expect(piece(s).row).toBe(1);
   });
 
   it('lets the board be planned: the pause button itself changes nothing on the board', () => {
@@ -343,21 +351,22 @@ describe('restart', () => {
 
   it('disarms itself after 2 seconds, so a late second press only arms it again', () => {
     const s = make();
-    s.togglePause(); // no gravity ticks, so any redraw below comes from the restart timer alone
+    s.toggleShovel(); // stops gravity, so any redraw below comes from the restart timer alone (the pause menu would block Restart)
     s.restart();
     expect(s.frame(RESTART_CONFIRM_MS - 1).redraw).toBe('none');
     expect(s.restartArmed).toBe(true);
     expect(s.frame(1).redraw).toBe('still'); // the screen must drop TAP AGAIN
     expect(s.restartArmed).toBe(false);
-    expect(s.status()).toBe('PAUSED'); // TAP AGAIN is gone; what was underneath shows again
+    expect(s.status()).toBe('TAP A TILE'); // TAP AGAIN is gone; what was underneath shows again
     expect(s.restart().events).toEqual([]);
     expect(s.restartArmed).toBe(true);
   });
 
   it('counts the 2 seconds on its own clock, so pausing does not extend it', () => {
     const s = make();
-    s.togglePause();
+    s.toggleShovel(); // the game is stopped, but the confirmation keeps counting
     s.restart();
+    expect(s.restartArmed).toBe(true);
     s.frame(RESTART_CONFIRM_MS);
     expect(s.restartArmed).toBe(false);
   });

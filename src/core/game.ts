@@ -1,5 +1,5 @@
 import { BOARD_W, FREEZE_TICKS, PEEK_DROPS, SHOVEL_COST, START_CHARGES } from './config';
-import { cellAt, collapseColumn, createGrid, createPremium, inBounds, isFree, nearestFreeColumn, setCell, spawnColumn } from './board';
+import { cellAt, collapseColumn, createGrid, createPremium, inBounds, isFree, nearestFreeColumn, nextEmptyCell, setCell, spawnColumn } from './board';
 import { refillQueues, setPieceKind } from './pieces';
 import { createRng } from './rng';
 import type { Action, GameState, Piece, SwitchTarget } from './types';
@@ -70,8 +70,25 @@ export function step(state: GameState, action: Action): GameState {
     case 'shovel':
       useShovel(s, action.row, action.col);
       break;
+    case 'fill':
+      fillNext(s);
+      break;
   }
   return s;
+}
+
+/**
+ * Finishing early: like the end of a game of Go, the empty space is filled in. The fillers are walls,
+ * so any word still waiting for a wall closes and scores. They are free (see `freeFillers`).
+ */
+function fillNext(s: GameState): void {
+  s.piece = null;
+  const cell = nextEmptyCell(s.grid);
+  if (cell) {
+    setCell(s.grid, cell.row, cell.col, { kind: 'filler' });
+    s.freeFillers = (s.freeFillers ?? 0) + 1;
+  }
+  if (nextEmptyCell(s.grid) === null) s.over = true;
 }
 
 function spawn(s: GameState): void {

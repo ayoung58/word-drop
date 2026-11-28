@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { BOARD_H, BOARD_W, STATE_VERSION } from '../../core/config';
+import { createGame, step } from '../../core/game';
+import type { GameState } from '../../core/types';
+import type { SavedGame } from '../../storage';
+import { restorableGame, toSavedGame } from './saves';
+
+const played = (): GameState => {
+  let s = createGame(11);
+  for (let i = 0; i < 25; i++) s = step(s, i % 4 === 0 ? { type: 'moveRight' } : { type: 'drop' });
+  return s;
+};
+
+const saved = (state: GameState = played()): SavedGame => ({ version: STATE_VERSION, score: 3, state });
+/** A deep copy that tests may damage. */
+const copy = (s: GameState): GameState => JSON.parse(JSON.stringify(s)) as GameState;
+
+describe('toSavedGame', () => {
+  it('stamps the current version and the score, and keeps the state as it is', () => {
+    const s = played();
+    expect(toSavedGame(s, 17)).toEqual({ version: STATE_VERSION, score: 17, state: s });
+  });
+});
+
+describe('restorableGame', () => {
+  it('gives back the state of a good save', () => {
+    const s = played();
+    expect(restorableGame(saved(s))).toEqual(s);
+  });
+
+  it('survives a round trip through JSON (which is how it is stored)', () => {
+    const s = played();
+    expect(restorableGame(JSON.parse(JSON.stringify(saved(s))) as SavedGame)).toEqual(s);
+  });
+
+  it('accepts a game that has used the finish-early fillers', () => {
+    const s = { ...played(), freeFillers: 4 };
+    expect(restorableGame(saved(s))).toEqual(s);
+  });
+
+  it('is null when there is no save', () => {
+    expect(restorableGame(null)).toBeNull();
+  });
+
+  it('is null for a save from another version, so a rules change cannot resume a game it cannot play', () => {
+    expect(restorableGame({ ...saved(), version: STATE_VERSION + 1 })).toBeNull();
+    expect(restorableGame({ ...saved(), version: 0 })).toBeNull();
+  });
+
+  it('is null for a game that is over (a finished game is never continued)', () => {
+    const s = copy(played());
+    s.over = true;
+    expect(restorableGame(saved(s))).toBeNull();
+  });
+
+  it('is null when the board is not the current size', () => {
+    const fewerRows = copy(played());
+    fewerRows.grid.pop();
+    expect(restorableGame(saved(fewerRows))).toBeNull();
+    const shortRow = copy(played());
+    shortRow.grid[0]?.pop();
+    expect(restorableGame(saved(shortRow))).toBeNull();
+    const premium = copy(played());
+    premium.premium.pop();
+    expect(restorableGame(saved(premium))).toBeNull();
+  });
+
+  it('is null when a cell is not empty, a letter or a filler', () => {
+    const s = copy(played());
+    (s.grid[0] as unknown[])[0] = { kind: 'banana' };
+    expect(restorableGame(saved(s))).toBeNull();
+    const noLetter = copy(played());
+    (noLetter.grid[1] as unknown[])[1] = { kind: 'letter' };
+    expect(restorableGame(saved(noLetter))).toBeNull();
+  });
+
+  it('is null when the falling piece is missing or off the board', () => {
+    const gone = copy(played());
+    gone.piece = null;
+    expect(restorableGame(saved(gone))).toBeNull();
+    const off = copy(played());
+    if (off.piece) off.piece.col = BOARD_W;
+    expect(restorableGame(saved(off))).toBeNull();
+    const below = copy(played());
+    if (below.piece) below.piece.row = BOARD_H;
+    expect(restorableGame(saved(below))).toBeNull();
+  });
+
+  it('is null when a piece sits inside a tile', () => {
+    const s = copy(played());
+    if (s.piece) s.grid[s.piece.row]![s.piece.col] = { kind: 'filler' };
+    expect(restorableGame(saved(s))).toBeNull();
+  });
+
+  it('is null when other parts of the state are missing or the wrong type', () => {
+    const fields: (keyof GameState)[] = ['rng', 'vowelQueue', 'consonantQueue', 'charges', 'lastType', 'placed', 'spent', 'peekDropsLeft', 'freezeTicksLeft', 'seed'];
+    for (const field of fields) {
+      const s = copy(played()) as unknown as Record<string, unknown>;
+      delete s[field];
+      expect(restorableGame(saved(s as unknown as GameState)), `missing ${field}`).toBeNull();
+    }
+    const badQueue = copy(played()) as unknown as Record<string, unknown>;
+    badQueue.vowelQueue = 'AEI';
+    expect(restorableGame(saved(badQueue as unknown as GameState))).toBeNull();
+  });
+
+  it('is null for anything that is not a game at all', () => {
+    expect(restorableGame({ version: STATE_VERSION, score: 0, state: {} as GameState })).toBeNull();
+    expect(restorableGame({ version: STATE_VERSION, score: 0, state: [] as unknown as GameState })).toBeNull();
+  });
+});

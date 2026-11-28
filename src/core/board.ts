@@ -69,6 +69,16 @@ export function nearestFreeColumn(grid: Grid, row: number, col: number): number 
   return null;
 }
 
+/** The empty cell that finishing early fills next: lowest row first, then left to right. Null when the board is full. */
+export function nextEmptyCell(grid: Grid): { row: number; col: number } | null {
+  for (let row = BOARD_H - 1; row >= 0; row--) {
+    for (let col = 0; col < BOARD_W; col++) {
+      if (cellAt(grid, row, col) === null) return { row, col };
+    }
+  }
+  return null;
+}
+
 export function countFillers(grid: Grid): number {
   let n = 0;
   for (const row of grid) for (const cell of row) if (cell?.kind === 'filler') n++;

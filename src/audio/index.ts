@@ -1,11 +1,13 @@
 // Sound effects, synthesized with the Web Audio API so the game needs no audio files
 // (and no licences). Scenes only call audio.play(key); the backend can be swapped later.
 
-export type SoundKey = 'land' | 'score' | 'shovel' | 'switch' | 'powerup' | 'gameOver';
+export type SoundKey = 'land' | 'score' | 'shovel' | 'switch' | 'powerup' | 'gameOver' | 'fill';
 
 export interface AudioManager {
   /** `detail` is the word length for 'score': longer words get a longer chime. */
   play(key: SoundKey, detail?: number): void;
+  /** Silences every sound (the Sound setting). Playing is skipped, so nothing is queued up behind it. */
+  setMuted(muted: boolean): void;
 }
 
 interface ToneOptions {
@@ -83,6 +85,10 @@ const SOUNDS: Record<SoundKey, (ctx: AudioContext, out: AudioNode, detail: numbe
     tone(ctx, out, { from: 440, to: 880, type: 'triangle', at: 0, length: 0.16, gain: 0.25 });
     tone(ctx, out, { from: 660, to: 1320, type: 'sine', at: 0.08, length: 0.16, gain: 0.15 });
   },
+  // A tiny tick for each filler when the game is finished early: short and quiet, because up to 80 play in a row.
+  fill(ctx, out) {
+    tone(ctx, out, { from: 880, to: 660, type: 'square', at: 0, length: 0.03, gain: 0.04 });
+  },
   // End-of-game sting: four falling notes.
   gameOver(ctx, out) {
     [392, 330, 262, 196].forEach((f, i) => {
@@ -94,6 +100,7 @@ const SOUNDS: Record<SoundKey, (ctx: AudioContext, out: AudioNode, detail: numbe
 export function createAudio(): AudioManager {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  let muted = false;
 
   // Browsers keep audio locked until the player touches or presses something. iPhone Safari only
   // accepts 'touchend' or 'click' for this (not 'pointerdown'), so listen to all of them.
@@ -114,9 +121,12 @@ export function createAudio(): AudioManager {
 
   return {
     play(key, detail = 0) {
-      // Before the first touch there is nothing to play on: skip silently.
-      if (!ctx || !master || ctx.state !== 'running') return;
+      // Before the first touch there is nothing to play on: skip silently. Muted: same.
+      if (muted || !ctx || !master || ctx.state !== 'running') return;
       SOUNDS[key](ctx, master, detail);
+    },
+    setMuted(value) {
+      muted = value;
     },
   };
 }

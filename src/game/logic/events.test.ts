@@ -178,3 +178,37 @@ describe('invalid actions', () => {
     expect(change(over, { type: 'drop' }).events).toEqual([]);
   });
 });
+
+describe('finishing early', () => {
+  it('reports the cell that got a filler', () => {
+    const { events } = change(createGame(1), { type: 'fill' });
+    expect(events).toContainEqual({ type: 'filled', row: 9, col: 0 });
+  });
+
+  it('reports each fill-in at the next cell along', () => {
+    const first = change(createGame(1), { type: 'fill' });
+    const second = change(first.after, { type: 'fill' });
+    expect(second.events).toContainEqual({ type: 'filled', row: 9, col: 1 });
+  });
+
+  it('reports no landing, and no switch, for a fill-in', () => {
+    const types = change(createGame(1), { type: 'fill' }).events.map((e) => e.type);
+    expect(types).not.toContain('landed');
+    expect(types).not.toContain('switched');
+  });
+
+  it('reports the word that the filler just closed, with a chime', () => {
+    const s = createGame(1);
+    // CAT on the floor in columns 0 to 2: valid but open, and the next fill-in goes into column 3 (the wall that closes it).
+    'CAT'.split('').forEach((letter, col) => setCell(s.grid, 9, col, { kind: 'letter', letter }));
+    const { events } = change(s, { type: 'fill' });
+    expect(events.map((e) => e.type)).toEqual(['wordScored', 'chime', 'filled']);
+  });
+
+  it('reports nothing when the game is already over', () => {
+    let s = createGame(1);
+    for (let i = 0; i < 80 && !s.over; i++) s = step(s, { type: 'fill' });
+    expect(s.over).toBe(true);
+    expect(change(s, { type: 'fill' }).events).toEqual([]);
+  });
+});

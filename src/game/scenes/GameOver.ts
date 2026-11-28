@@ -9,7 +9,7 @@ export interface GameOverData {
   newBest: boolean;
 }
 
-/** Final score, best score, and a button to play again. */
+/** Final score, best score, a button to play again and a button back to the menu. */
 export class GameOver extends Phaser.Scene {
   constructor() {
     super('GameOver');
@@ -27,14 +27,18 @@ export class GameOver extends Phaser.Scene {
 
     const w = 220;
     const h = TOUCH + 8;
-    const again = new Button(this, { x: cx - w / 2, y: top + 230, w, h, labelSize: 18, onPress: () => this.scene.start('Play') });
+    // The data is passed on purpose: starting a scene without it would reuse whatever the last start sent.
+    const again = new Button(this, { x: cx - w / 2, y: top + 230, w, h, labelSize: 18, onPress: () => this.scene.start('Play', { mode: 'classic' }) });
     again.update({ top: 'Play again', on: true });
+    const menu = new Button(this, { x: cx - w / 2, y: top + 230 + h + 12, w, h, labelSize: 18, onPress: () => this.scene.start('Menu') });
+    menu.update({ top: 'Menu' });
 
     // Wait a moment before listening, so a key still held down from the game (Space, Down)
     // cannot skip this screen through key-repeat.
     this.time.delayedCall(800, () => {
-      this.input.keyboard?.once('keydown-SPACE', () => this.scene.start('Play'));
-      this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Play'));
+      this.input.keyboard?.once('keydown-SPACE', () => this.scene.start('Play', { mode: 'classic' }));
+      this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Play', { mode: 'classic' }));
+      this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
     });
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FILLER_COST, SHOVEL_COST } from '../../core/config';
 import { createGame, step } from '../../core/game';
 import type { GameState } from '../../core/types';
-import { BUTTON_COMMANDS, CAPTURED_KEYS, controlStates, KEY_BINDINGS, PAUSE_COMMAND, RESTART_COMMAND } from './controls';
+import { BUTTON_COMMANDS, CAPTURED_KEYS, controlStates, FINISH_COMMAND, KEY_BINDINGS, PAUSE_COMMAND, RESTART_COMMAND } from './controls';
 import type { ControlId } from './controls';
 
 const IDS: ControlId[] = ['vowel', 'consonant', 'filler', 'wildcard', 'peek', 'freeze', 'shovel', 'left', 'down', 'right'];
@@ -195,6 +195,14 @@ describe('commands', () => {
 
   it('has no restart key, so a stray key cannot lose a game', () => {
     expect(KEY_BINDINGS.some((b) => b.command === RESTART_COMMAND)).toBe(false);
+  });
+
+  it('has no finish key either: ending a game early must always be a deliberate button press', () => {
+    expect(KEY_BINDINGS.some((b) => b.command === FINISH_COMMAND)).toBe(false);
+  });
+
+  it('has a finish command that is its own session command, not a core action', () => {
+    expect(FINISH_COMMAND).toEqual({ type: 'finish' });
   });
 
   it('stops the browser scrolling on every key the game uses for movement', () => {

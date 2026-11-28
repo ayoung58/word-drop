@@ -8,6 +8,8 @@ type Pos = [number, number];
 export interface EvaluateOptions {
   /** Shortest run that can be a word. Defaults to MIN_WORD_LENGTH. Passing it lets tests (and later, game modes) try other lengths. */
   minLength?: number;
+  /** Points one filler costs. Defaults to FILLER_COST; passing it lets tests check the fill-in rule while the real cost is 0. */
+  fillerCost?: number;
 }
 
 interface Context {
@@ -82,7 +84,7 @@ function scanLine(line: Pos[], direction: WordHit['direction'], ctx: Context, ou
  *
  * score = word points - bad run penalties - filler costs - shovel costs.
  */
-export function evaluate(state: Pick<GameState, 'grid' | 'premium' | 'spent'>, dict: Dictionary, options: EvaluateOptions = {}): Evaluation {
+export function evaluate(state: Pick<GameState, 'grid' | 'premium' | 'spent' | 'freeFillers'>, dict: Dictionary, options: EvaluateOptions = {}): Evaluation {
   const ctx: Context = { grid: state.grid, premium: state.premium, dict, minLength: options.minLength ?? MIN_WORD_LENGTH };
   const found: Found = { words: [], badRuns: [] };
   for (let r = 0; r < BOARD_H; r++) {
@@ -94,6 +96,8 @@ export function evaluate(state: Pick<GameState, 'grid' | 'premium' | 'spent'>, d
   const wordTotal = found.words.reduce((n, w) => n + w.points, 0);
   const penaltyPoints = found.badRuns.reduce((n, b) => n + b.penalty, 0);
   const fillerCount = countFillers(state.grid);
-  const boardScore = wordTotal - penaltyPoints - fillerCount * FILLER_COST;
+  // Fillers added by finishing early are free, so only the ones the player placed are charged.
+  const paidFillers = Math.max(0, fillerCount - (state.freeFillers ?? 0));
+  const boardScore = wordTotal - penaltyPoints - paidFillers * (options.fillerCost ?? FILLER_COST);
   return { words: found.words, badRuns: found.badRuns, wordPoints: wordTotal, penaltyPoints, fillerCount, boardScore, shovelPenalty: state.spent, score: boardScore - state.spent };
 }

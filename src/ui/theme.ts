@@ -68,10 +68,11 @@ export const LAYOUT = {
   powerGap: 6,
 } as const;
 
-/** X of the two header buttons. Restart sits left of Pause with a small gap. */
+/** X of the three header buttons, left to right: Restart, Finish, Pause, with a small gap between them. */
 export const HEADER_BUTTONS = {
   pauseX: GAME_W - PAD_X - TOUCH,
-  restartX: GAME_W - PAD_X - TOUCH - 6 - TOUCH,
+  finishX: GAME_W - PAD_X - TOUCH - 6 - TOUCH,
+  restartX: GAME_W - PAD_X - (TOUCH + 6) * 2 - TOUCH,
 } as const;
 
 export interface Rect {
@@ -93,6 +94,89 @@ export const BUTTON_ROWS = {
   switch: rowRects(3, LAYOUT.switchY, LAYOUT.switchH, LAYOUT.rowGap),
   power: rowRects(4, LAYOUT.powerY, LAYOUT.powerH, LAYOUT.powerGap),
   move: rowRects(3, LAYOUT.moveY, LAYOUT.moveH, LAYOUT.rowGap),
+} as const;
+
+/** How strongly a screen is dimmed behind a popup (0 to 1). */
+export const DIM_ALPHA = 0.72;
+
+/** Opacity of the board and score while the pause menu is open, so the menu is clearly what can be pressed. */
+export const FADED_ALPHA = 0.35;
+
+/** How long the falling piece takes to glide one step. Must stay under the fastest HOLD_REPEAT interval (tested). */
+export const PIECE_GLIDE_MS = 40;
+
+/** How long a held button waits before it repeats, and how often after that (feel, not rules). */
+export const HOLD_REPEAT = {
+  left: { delay: 220, interval: 75 },
+  down: { delay: 180, interval: 50 },
+  right: { delay: 220, interval: 75 },
+} as const;
+
+/**
+ * The pause menu replaces the three button rows under the board, so the whole board stays visible while the game is paused.
+ * Six buttons in two columns: Resume, Exit / End game, How to play / Sound, Motion.
+ */
+const PAUSE_MENU_GAP = 8;
+export const PAUSE_MENU = (() => {
+  const top = LAYOUT.switchY;
+  const bottom = LAYOUT.moveY + LAYOUT.moveH;
+  const panel: Rect = { x: PAD_X, y: top, w: GAME_W - PAD_X * 2, h: bottom - top };
+  const w = (panel.w - PAUSE_MENU_GAP) / 2;
+  // Three rows of touch-sized buttons, centred in the panel.
+  const used = TOUCH * 3 + PAUSE_MENU_GAP * 2;
+  const y0 = top + (panel.h - used) / 2;
+  const buttons: Rect[] = Array.from({ length: 6 }, (_, i) => ({
+    x: panel.x + (i % 2) * (w + PAUSE_MENU_GAP),
+    y: y0 + Math.floor(i / 2) * (TOUCH + PAUSE_MENU_GAP),
+    w,
+    h: TOUCH,
+  }));
+  return { panel, buttons } as const;
+})();
+
+/** The main menu: title, best and streak, three wide buttons, and the settings icon in the top right corner. */
+export const MENU = (() => {
+  const w = GAME_W - PAD_X * 2;
+  const h = 56;
+  const gap = 12;
+  const firstY = 262;
+  const button = (i: number): Rect => ({ x: PAD_X, y: firstY + i * (h + gap), w, h });
+  // The Continue / New game popup, centred, with a close button in its top right corner.
+  const popup: Rect = { x: PAD_X, y: 204, w, h: 262 };
+  const inner = popup.w - 32;
+  return {
+    titleY: 112,
+    bestY: 188,
+    streakY: 212,
+    classic: button(0),
+    daily: button(1),
+    howTo: button(2),
+    settings: { x: GAME_W - PAD_X - TOUCH, y: LAYOUT.headerY, w: TOUCH, h: TOUCH } as Rect,
+    popup,
+    popupClose: { x: popup.x + popup.w - TOUCH - 4, y: popup.y + 4, w: TOUCH, h: TOUCH } as Rect,
+    popupContinue: { x: popup.x + 16, y: popup.y + 108, w: inner, h: 48 } as Rect,
+    popupNew: { x: popup.x + 16, y: popup.y + 168, w: inner, h: 48 } as Rect,
+  } as const;
+})();
+
+/** The How to play screen: title, text, example boards, page dots and the three buttons at the bottom. */
+export const HOWTO = {
+  titleY: 40,
+  textY: 84,
+  textW: GAME_W - PAD_X * 2,
+  dotsY: 548,
+  /** Previous, Close, Next. */
+  nav: rowRects(3, 574, 48, 8),
+  /** Size of one example cell, and the gap between cells. */
+  cell: 26,
+  cellGap: 3,
+} as const;
+
+/** The settings screen: one button per setting, then How to play, then Back. */
+export const SETTINGS_LAYOUT = {
+  titleY: 80,
+  buttons: [0, 1, 2].map((i): Rect => ({ x: PAD_X, y: 150 + i * 68, w: GAME_W - PAD_X * 2, h: 56 })),
+  back: { x: PAD_X, y: 574, w: GAME_W - PAD_X * 2, h: 48 } as Rect,
 } as const;
 
 /** Centre of a board cell, in canvas pixels. */

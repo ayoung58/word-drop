@@ -2,16 +2,25 @@ import Phaser from 'phaser';
 import { audio } from '../../audio';
 import type { Dictionary } from '../../core/words';
 import * as storage from '../../storage';
+import type { ModeId } from '../../storage';
 import { CAPTURED_KEYS, KEY_BINDINGS } from '../logic/controls';
 import type { Command } from '../logic/controls';
 import { PlaySession } from '../logic/session';
-import type { SessionEvent, Update } from '../logic/session';
+import type { MenuItemId, SessionEvent, Update } from '../logic/session';
 import { BoardView } from '../views/BoardView';
 import { ControlPanel } from '../views/Buttons';
 import { Hud } from '../views/HUD';
+import { PauseMenu } from '../views/PauseMenu';
+import { openInstructions } from './Instructions';
 
 /** A different game each time. Math.random is fine here because this is the view, not src/core. */
 const newSeed = (): number => Math.floor(Math.random() * 0x7fffffff);
+
+/** What the menu tells the play screen. Without `resume`, a new game starts. */
+export interface PlayData {
+  mode?: ModeId;
+  resume?: boolean;
+}
 
 /**
  * The play screen. It makes no decisions: input and the clock go to a PlaySession (logic/session.ts),
@@ -22,18 +31,24 @@ export class Play extends Phaser.Scene {
   private board!: BoardView;
   private controls!: ControlPanel;
   private hud!: Hud;
+  private pauseMenu!: PauseMenu;
+  private mode: ModeId = 'classic';
 
   constructor() {
     super('Play');
   }
 
-  create(): void {
+  create(data: PlayData): void {
     // The scene object is reused on restart, so everything starts fresh here.
-    this.session = new PlaySession({ dict: this.registry.get('dict') as Dictionary, store: storage, seed: newSeed() });
+    this.mode = data.mode ?? 'classic';
+    this.session = new PlaySession({ dict: this.registry.get('dict') as Dictionary, store: storage, seed: newSeed(), mode: this.mode, resume: data.resume });
 
     this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)));
     this.hud = new Hud(this, (command) => this.press(command));
     this.controls = new ControlPanel(this, (command) => this.press(command));
+    // Last, so it is drawn (and receives touches) above the button rows it replaces.
+    this.pauseMenu = new PauseMenu(this, (id) => this.pressMenu(id));
+    this.applySettings();
     this.bindKeys();
     this.refresh(false);
   }
@@ -46,12 +61,23 @@ export class Play extends Phaser.Scene {
     this.handle(this.session.press(command));
   }
 
+  private pressMenu(id: MenuItemId): void {
+    this.handle(this.session.menu(id));
+  }
+
   private bindKeys(): void {
     const kb = this.input.keyboard;
     if (!kb) return;
     // Stop the browser from scrolling the page with the arrow keys and space.
     kb.addCapture(CAPTURED_KEYS);
     for (const { key, command } of KEY_BINDINGS) kb.on(`keydown-${key}`, () => this.press(command));
+  }
+
+  /** Passes the saved settings to the audio and the board. */
+  private applySettings(): void {
+    const { muted, reducedMotion } = this.session.settings;
+    audio.setMuted(muted);
+    this.board.setReducedMotion(reducedMotion);
   }
 
   /** Plays what the session asked for, then redraws as far as it asked. */
@@ -82,6 +108,10 @@ export class Play extends Phaser.Scene {
       case 'powerup':
         audio.play('powerup');
         break;
+      case 'filled':
+        this.board.filled(event.row, event.col);
+        audio.play('fill');
+        break;
       case 'gameOver':
         audio.play('gameOver');
         break;
@@ -89,7 +119,16 @@ export class Play extends Phaser.Scene {
         this.scene.start('GameOver', { score: event.score, best: event.best, newBest: event.newBest });
         break;
       case 'restart':
-        this.scene.restart();
+        this.scene.restart({ mode: this.mode });
+        break;
+      case 'exitToMenu':
+        this.scene.start('Menu');
+        break;
+      case 'instructions':
+        openInstructions(this);
+        break;
+      case 'settingsChanged':
+        this.applySettings();
         break;
     }
   }
@@ -98,6 +137,9 @@ export class Play extends Phaser.Scene {
     const { state, evaluated, shovelArmed } = this.session;
     this.board.render(state, evaluated.words, evaluated.badRuns, shovelArmed);
     this.controls.update(this.session.controls());
-    this.hud.render(this.session.hud(), animate);
+    const hud = this.session.hud();
+    this.hud.render(hud, animate && !this.session.settings.reducedMotion);
+    this.board.setFaded(hud.faded);
+    this.pauseMenu.render(this.session.menuOpen ? this.session.menuItems() : null);
   }
 }

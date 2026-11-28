@@ -31,6 +31,13 @@ export const PREMIUM_X3_COUNT = 3;
  */
 export const FALL_INTERVAL_MS = 700;
 
+/**
+ * Version of the GameState shape and of the rules that shape it. A game in progress is saved with this number
+ * and is only resumed when it matches. Change it whenever GameState changes in a way an old save could not survive
+ * (board size, new required fields). Optional fields like `freeFillers` do not need it.
+ */
+export const STATE_VERSION = 1;
+
 /** How many upcoming letters each pool keeps ready (used by the peek preview). */
 export const QUEUE_LENGTH = 4;
 

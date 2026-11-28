@@ -36,7 +36,8 @@ Word Drop is a falling-letter puzzle where you build a crossword as you play. Ea
 - **End of game:** the game ends when no piece can enter the board. The final score is the sum of closed words, minus the letters of runs that are not words, minus filler and shovel costs.
 - **Letter frequency:** letters are drawn with the Scrabble tile frequencies: one pool for vowels (E is 12 chances in 43) and one for consonants (55 chances). Y is in both pools, one chance each. The Scrabble blank is not drawn, because the Wildcard powerup is the blank.
 - **Speed:** pieces fall at one fixed speed (700 ms per row). The game does not speed up.
-- **Pause:** a pause button freezes everything, and any other button resumes the game. Arming the shovel also pauses the game.
+- **Finish early:** the player can end a game before it is over. The falling piece is discarded and every empty cell is filled with a filler block, bottom row first, quickly. These fillers are free, and any word they close scores. The final score is saved if it beats the best. Restart (a new game from the header) never saves the old score.
+- **Pause:** a pause button freezes everything and opens a small menu: Resume, Exit to menu, End game (same as finish early), How to play, Sound and Motion. The board stays visible but faded, along with the score, and the Restart and Finish buttons are disabled until the menu is closed. Arming the shovel also pauses the game until a tile is tapped. Exiting to the menu saves the game so it can be continued (resuming starts paused).
 
 ## 4. Powerups
 

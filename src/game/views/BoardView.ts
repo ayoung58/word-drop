@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { BOARD_H, BOARD_W } from '../../core/config';
 import type { BadRun, GameState, WordHit } from '../../core/types';
-import { BOARD_PX_H, BOARD_PX_W, cellAtPoint, cellCenter, LAYOUT } from '../../ui/theme';
+import { BOARD_PX_H, BOARD_PX_W, cellAtPoint, cellCenter, FADED_ALPHA, LAYOUT, PIECE_GLIDE_MS } from '../../ui/theme';
 import { badCells, markWords } from '../logic/labels';
 import { TileView } from './TileView';
 import type { TileLook } from './TileView';
@@ -13,6 +13,8 @@ export class BoardView {
   private pieceTween: Phaser.Tweens.Tween | null = null;
   private lastPiece: { row: number; col: number } | null = null;
   private readonly scene: Phaser.Scene;
+  /** The Motion setting: no squash, pulse or glide. The board is still drawn, it just does not move. */
+  private reduced = false;
 
   constructor(scene: Phaser.Scene, onCellTap: (row: number, col: number) => void) {
     this.scene = scene;
@@ -59,6 +61,23 @@ export class BoardView {
     this.renderPiece(state);
   }
 
+  setReducedMotion(reduced: boolean): void {
+    this.reduced = reduced;
+  }
+
+  /** Fades the whole board (cells and falling piece), used while the pause menu is open. */
+  setFaded(faded: boolean): void {
+    const alpha = faded ? FADED_ALPHA : 1;
+    for (const line of this.tiles) for (const tile of line) tile.root.setAlpha(alpha);
+    this.piece.root.setAlpha(alpha);
+  }
+
+  /** A filler appears in a cell when the game is finished early: a quick, small pop. */
+  filled(row: number, col: number): void {
+    const tile = this.tiles[row]?.[col];
+    if (tile) this.bump(tile, 1.1, 1.1, 50, 0);
+  }
+
   /** The tile at the landing cell squashes, like a soft thud. */
   landed(row: number, col: number): void {
     const tile = this.tiles[row]?.[col];
@@ -94,11 +113,11 @@ export class BoardView {
     const root = this.piece.root;
     // Glide when the piece moves one step down or sideways; snap when it spawns or restarts at the top.
     const last = this.lastPiece;
-    const oneStep = root.visible && last !== null && p.row - last.row >= 0 && p.row - last.row <= 1 && Math.abs(p.col - last.col) <= 1;
+    const oneStep = !this.reduced && root.visible && last !== null && p.row - last.row >= 0 && p.row - last.row <= 1 && Math.abs(p.col - last.col) <= 1;
     this.pieceTween?.stop();
     this.pieceTween = null;
     root.setVisible(true);
-    if (oneStep) this.pieceTween = this.scene.tweens.add({ targets: root, x, y, duration: 60, ease: 'Linear' });
+    if (oneStep) this.pieceTween = this.scene.tweens.add({ targets: root, x, y, duration: PIECE_GLIDE_MS, ease: 'Linear' });
     else root.setPosition(x, y);
     this.lastPiece = { row: p.row, col: p.col };
   }
@@ -107,6 +126,7 @@ export class BoardView {
   private bump(tile: TileView, sx: number, sy: number, duration: number, delay: number): void {
     this.scene.tweens.killTweensOf(tile.root);
     tile.root.setScale(1);
+    if (this.reduced) return;
     this.scene.tweens.add({ targets: tile.root, scaleX: sx, scaleY: sy, duration, delay, yoyo: true, ease: 'Quad.easeOut' });
   }
 }

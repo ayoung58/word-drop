@@ -1,5 +1,6 @@
 // What just happened on the board, as a plain list. Play.ts turns each event into an animation or a sound,
 // so the decision "did a word just score?" lives here, where Vitest can check it, and not in Phaser code.
+import { nextEmptyCell } from '../../core/board';
 import type { Action, GameState, WordHit } from '../../core/types';
 
 /** Words of at least this many letters get the bigger pulse. */
@@ -14,7 +15,9 @@ export type ChangeEvent =
   | { type: 'chime'; length: number }
   | { type: 'shoveled'; row: number; col: number }
   | { type: 'switched' }
-  | { type: 'powerup' };
+  | { type: 'powerup' }
+  /** Finishing early put a filler in this cell. */
+  | { type: 'filled'; row: number; col: number };
 
 /** Identifies a word by where it is and what it says, so the same word is recognised before and after a move. */
 const wordKey = (w: WordHit): string => `${w.direction}:${w.cells[0]?.join(',') ?? ''}:${w.text}`;
@@ -44,6 +47,10 @@ export function describeChange(before: GameState, after: GameState, action: Acti
     events.push({ type: 'switched' });
   } else if ((action.type === 'wildcard' || action.type === 'peek' || action.type === 'freeze') && after.charges[action.type] !== before.charges[action.type]) {
     events.push({ type: 'powerup' });
+  } else if (action.type === 'fill') {
+    // The filler went into the cell that was next in line before the action.
+    const cell = nextEmptyCell(before.grid);
+    if (cell) events.push({ type: 'filled', row: cell.row, col: cell.col });
   }
   return events;
 }

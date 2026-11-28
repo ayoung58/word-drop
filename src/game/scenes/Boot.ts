@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { FONT } from '../../ui/theme';
 import { buildDictionary, WORDS_URL } from '../dictionary';
 
-/** Loads the word list and the web font, then starts the game. */
+/** Loads the word list and the web font, then opens the menu. */
 export class Boot extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -15,7 +15,7 @@ export class Boot extends Phaser.Scene {
   create(): void {
     const text = this.cache.text.get('words') as string | undefined;
     this.registry.set('dict', buildDictionary(text));
-    void this.waitForFont().then(() => this.scene.start('Play'));
+    void this.waitForFont().then(() => this.scene.start('Menu'));
   }
 
   /**

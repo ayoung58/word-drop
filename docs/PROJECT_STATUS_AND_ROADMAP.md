@@ -25,8 +25,9 @@
 | Playable screen (Phaser) | Done as a first version: board, touch buttons, powerups, pause, shovel, game over, animations, sound. Checked by hand in a desktop browser only, not yet on the S23. |
 | Word list | **Added** (`enable.txt` plus two spare lists, all identical to upstream). Loads and filters correctly in tests (about 80,600 words of 3 to 8 letters). Not yet played with by hand, which is M1. |
 | Quality gates | TypeScript `strict` on, 331 tests in 17 files (including architecture guards and screen-logic tests), CI workflow written (needs your first push to run). |
-| Saved data | Best score is saved. Streak and settings are only a data shape, with no logic. |
-| Menu, Daily mode, tutorial, settings | Not started. |
+| Saved data | Best score, settings (sound, reduced motion) and one saved game per mode are saved through `src/storage`. The streak is only a data shape, with no logic yet (M4.3). |
+| Menu, settings, instructions | **Done in M4.1** (493 tests in 24 files): menu, Continue / New game popup, text instructions with example boards, settings, pause menu, finish early, autosave. |
+| Guided tutorial, Daily mode, streak | Not started (M4.2 and M4.3). Daily is shown on the menu as "Coming soon". |
 | Web deployment, installable web app | Not started. |
 | Android (Capacitor, cloud build, Play) | Not started. |
 | Automated tests for the screen code | **Done in M2.** Pause, shovel, restart, gravity timing and game over are plain code in `src/game/logic/` with tests. The Phaser files only draw. |
@@ -76,7 +77,10 @@ Game rules implemented in core match the rules file: closed-word scoring in both
 | `scenes/Boot.ts` | Loads the word list (if present), builds the dictionary, waits for the web font, starts Play. |
 | `scenes/Play.ts` | The play screen, now thin (about 100 lines, no decisions). Forwards keys, button presses, board taps and the frame clock to the `PlaySession`, plays the events it returns (animations, sounds, changing scene) and redraws the board, buttons and header from it. |
 | `scenes/GameOver.ts` | Final score, best score or "NEW BEST", Play again button. |
-| `scenes/Menu.ts` | **Empty placeholder**, not in the scene list. |
+| `scenes/Menu.ts` | Title drawn as tiles (WORD scored green, sharing the D with DROP), best score, streak, Classic (with the Continue / New game popup when a game is saved), Daily (greyed out, "Coming soon"), How to play and a settings icon. Boot now starts here. The popup is created last so it draws and takes touches above the buttons. |
+| `scenes/Instructions.ts`, `scenes/Settings.ts` | Instructions: seven text pages with example boards, opened as an overlay from the menu, settings or pause menu. Settings: sound, motion, How to play. |
+| `views/PauseMenu.ts`, `views/ContinueDialog.ts`, `views/ExampleBoardView.ts` | The pause mini menu (replaces the three button rows, so the board stays visible), the Continue popup, and small example boards for the instructions. They draw only. |
+| `logic/menu.ts`, `logic/instructions.ts`, `logic/settings.ts`, `logic/saves.ts` | What the menu shows, the instruction pages (examples are scored by the real `evaluate`, so they cannot go out of date), setting labels and changes, and turning a state into a saved game and back (with validation). All tested. |
 | `views/BoardView.ts` | 80 cell tiles plus the falling piece. Green for scored words, yellow for valid open words. Landing squash, word pulse, shovel pop, piece glide. |
 | `views/TileView.ts` | One tile: empty, premium, letter (with its points in the corner, and a red border when it is in a bad run), filler, falling piece (accent border and glow). |
 | `views/Buttons.ts` | `Button` (reacts on touch-down, pressed look, hold-to-repeat, dims when unavailable, can show letters with subscript points) and `ControlPanel`, which builds the ten buttons in three rows from `theme.ts` and draws the states that `controlStates` returns. A press is passed on as a command. |
@@ -99,12 +103,16 @@ Game rules implemented in core match the rules file: closed-word scoring in both
 | Wildcard, Peek, Freeze | Powerup buttons | 1 / 2 / 3 |
 | Shovel | Shovel button, then tap a tile | 4, then tap a tile |
 | Pause | Pause button | P or Esc |
-| Restart | Restart button, twice within 2 seconds | none |
+| Restart (not saved to best) | Restart button, twice within 2 seconds | none |
+| Finish early (fills the board, saves best) | Flag button, twice within 2 seconds, or End game in the pause menu | none |
 
 **Behaviours decided by the session** (`logic/session.ts`; not game rules, but locked in by tests since M2, so tell me before they change):
 
 - Pause and the armed shovel work by not sending gravity ticks. The board stays visible while paused, so the player can plan.
-- Pressing any button other than Pause and Restart ends a pause or cancels the armed shovel, and performs that button's action. This follows the GDD ("any other button resumes").
+- **Changed in M4.1:** Pause opens a small menu (Resume, Exit to menu, End game, How to play, Sound, Motion) in place of the button rows. While it is open the game buttons, the shovel and the header Restart and Finish do nothing (the board and score are faded and Restart and Finish drawn disabled); only Resume (or Pause again) closes it. This replaces "any other button resumes". An armed shovel still just stops the game until a tile is tapped or Pause cancels it.
+- **Finish early:** the falling piece is discarded and every empty cell is filled with a filler, bottom row first, one every 30 ms. Those fillers are free (even if `FILLER_COST` rises); words they close score. Then the game ends and the score is saved if it beats the best. Restart never saves the score.
+- **Saved game:** saved on every landing, shovel and exit to menu; cleared when the game ends or a new game starts. Continue resumes paused ("TAP TO RESUME"). One slot per mode, under its own storage key.
+- **Reduced motion:** no tile bumps or piece glide, no score count-up, the board fills at once on finish, and a shorter game over wait.
 - Tapping an empty cell with the shovel armed does nothing and keeps it armed.
 - Pressing Pause while the shovel is armed only cancels the shovel (the game then runs).
 - A tap in the 4 px gap between two tiles picks the nearer tile (`cellAtPoint`), so the shovel is easy to aim. Only taps outside the board are ignored. (The old comment said gaps return null; the code never did. The comment was fixed, the behaviour kept.)
@@ -395,7 +403,7 @@ So, there's a 12/(12 + 9 + 9 + 8 + 4 + 1) chance of getting an "E". Y is counted
   - [x] Write all the tests from section 5.5, including the `theme.ts` layout tests and storage tests.
   - [x] Reproduction test for the instant Game Over bug: it is **not reproducible** in the logic (section 4.3), so the tests rule the causes out instead.
   - [x] Architecture guards for "the Phaser files contain no decisions" (section 5.6).
-- **You:** review the pause, shovel and restart behaviours listed in section 2.3 and tell me if any should change; they are now locked in by tests. Two small points to confirm: a tap in a gap between tiles picks the nearer tile (the old comment claimed null), and all buttons dim during the 0.7 s game over wait.
+- **You:** review the pause, shovel and restart behaviours listed in section 2.3 and tell me if any should change; they are now locked in by tests. Two small points to confirm: a tap in a gap between tiles picks the nearer tile (the old comment claimed null), and all buttons dim during the 0.7 s game over wait. (ANSWERED: these are ok.)
 - **Done when:** no behaviour changed, `npm test` covers pause, shovel, restart, gravity and game over, and the Phaser files contain no decisions. Met, apart from the one visible dimming change noted above.
 
 ### M3: Phone playtest and feel (GDD Week 2 to 3)
@@ -405,8 +413,19 @@ So, there's a 12/(12 + 9 + 9 + 8 + 4 + 1) chance of getting an "E". Y is counted
 - **You**
   - Run `npm run dev -- --host`, allow Node through the Windows firewall (private networks), open `http://<your IPv4>:5173` on the phone. Follow the checklist in section 8.3.
   - If the network blocks it, use a free tunnel tool, or deploy early (M6) and use that link.
-  - Test with two or three friends and write down answers to the GDD section 6 questions: minimum word length, filler cost, shovel rules, pacing, vertical words closing, premium squares.
-- **Code** (driven by what you find)
+  - Test with two or three friends and write down answers to the GDD section 6 questions: minimum word length, filler cost, shovel rules, pacing, vertical words closing, premium 
+  squares.
+
+ANSWERS:
+- Minimum word length: ok for now.
+- Filler cost of 0 is good for now
+- Shovel rules ok for now.
+- Vertical words closing ok, but need to test later on that it closes well when it is limited by top border.
+- Premium squares ok, but need to note that it is x2 and x3 for whole word (in the future, may want to have x2 and x3 for just one letter).
+
+(Some thoughts and considerations sprinkled into future milestones). 
+
+- **Code** (driven by what you find) (THESE WILL BE CONTINUED TO BE CHANGED AND CONSIDERED IN FUTURE MILESTONES)
   - Sharpness on high-density screens (render the canvas at 2x or 3x).
   - Use of the extra height on tall phones.
   - Touch comfort: button sizes, hold-to-repeat timings, accidental restart.
@@ -420,12 +439,34 @@ So, there's a 12/(12 + 9 + 9 + 8 + 4 + 1) chance of getting an "E". Y is counted
 **Goal:** the MVP's two modes and the retention hook.
 
 - **Code**
-  - Build `Menu.ts`: title, Classic, Instructions, Daily, best score, streak, settings icon. Wire it between Boot and Play.
+**M4.1**: Menu and settings. **Status: code done (27 November 2026).** 493 tests pass, `tsc` and `npm run build` pass, and the menu, Continue popup, instructions pages, pause menu, finish flow, game over, settings and resume were checked in a desktop browser. Still to do: your review on the phone. Decisions you made: finish fills with free fillers; the pause popup keeps the board visible; Daily is greyed out; instructions are text with example boards (the guided tutorial is M4.2); autosave on landing and exit; reduced motion included.
+  - Original brief (kept for reference). Build `Menu.ts`: title (Wordrop) (have this for title for now, a little play on words with the tail of "word" as head of "drop"), Classic (gives "continue" vs "new game" popup option (with ability to close), see below), Instructions, Daily (actual implementation in M4.3, but should also have "continue" vs "new game" popup option, as with classic), best score, streak (actual implementation M4.3), settings icon. Wire it between Boot and Play.
+  - Allow the user to be able to end/finish the game preemptively (score still saved to leaderboard if it is bigger). Ending the game preemptively should cue a sped up version of the remaining free spots being filled up with filler blocks (kind of like "go" ending early). Maybe have another button between restart and pause button, with a suitable "finish" symbol. 
   - Instructions should appear in settings as well, can start a tutorial (if not too complicated to build, where it highlights the features of the board (should be modular so that if one feature changes, can just delete one part, not rebuild whole thing) and the game), or it could just be instructions in text if it is too complex to build.
      - Also, a note for future instructions, there should be explicit instructions on negative points, how it resets after it becomes pending word, and how score only added if word is secured.
      - For example, adding E on top of: 
        E
        EE, this would give a score of -8, since there are 4 "words", and each -2. 
+    - If doing tutorials: have tutorial on first run (a short guided scripted game using a fixed seed, driven by the session so it is testable). (should have a skip button too). They can play the tutorial again later on if needed.
+  - Pause button should also summon up a little mini menu (it really is the settings as well). Should have a "resume" button, exit to main menu, or end current game (which should have the same functionality as the in-game "end game"/finish button)
+  - Settings: mute (saved), maybe reduced motion.
+  - We want the user to be able to save their most recent game state if they exit to main menu, and allow them to continue or restart from that game in the main menu (restarting would NOT save the score of the previous game, unlike end game in the game).
+**M4.1 design notes (the non-obvious choices, and why):**
+  - **`freeFillers` is optional on `GameState`.** Fillers placed by Finish early are counted apart from paid ones, so they stay free even if `FILLER_COST` rises. Optional, so old saves, replays and the golden-game fingerprint are unchanged.
+  - **Saved games are separate from best score and settings** (key `word-drop-game-<mode>`), and carry `STATE_VERSION`. A save is validated before use (version, board shape, cells, piece position, not already over); a bad or old one is dropped instead of crashing. Bump `STATE_VERSION` whenever `GameState` changes shape.
+  - **Resume starts paused ("TAP TO RESUME")** so the piece cannot fall while the player is still getting their bearings.
+  - **The pause menu replaces the three button rows** instead of floating over them. The board stays visible (your decision), and the old "any button resumes" rule is gone because a tap meant for the menu would otherwise move the piece.
+  - **While the pause menu is open the board, score and captions are faded** (`FADED_ALPHA` in `theme.ts`) and Restart and Finish are drawn disabled; the session also ignores them, so it is both visible and enforced. The Pause button stays live and selected, because it is the way back out. Arming the shovel does not fade anything (it is a pause for one tap, not a menu).
+  - **Restart and Finish share one confirm window** (two presses within 2 s). Arming one cancels the other, so a press on the wrong one cannot confirm by accident.
+  - **The status text has a solid backing** in the header and covers the shovel total while a message shows, so two texts never print over each other.
+  - **Hold-to-repeat timings and the piece glide live together in `theme.ts`** (`HOLD_REPEAT`, `PIECE_GLIDE_MS`), with a test that the glide is shorter than the fastest repeat. Found in testing: the glide was 60 ms but Down repeats every 50 ms, so with a held Down the piece lagged behind its cell and looked slower than with Reduced motion (which has no glide). Game logic was the same in both; only the drawing differed.
+  - **The Continue popup is created after the other menu buttons**, because Phaser draws and hit-tests in creation order; created first, it was drawn under them. The pause menu is built last in `Play.ts` for the same reason.
+  - **Instruction examples are scored by the real `evaluate`** (with a tiny dictionary), and tests assert the numbers shown (CAT 0 then +5, DOG x2 = 10, E block -4 then -8), so the text cannot drift from the rules.
+  - **Reduced motion** turns off tile bumps, the piece glide, the score count-up, and fills the board at once on Finish. The game's logic and speed are unchanged.
+
+**M4.2: Tutorial** (guided, scripted, skippable, replayable from settings; uses the same fixed-seed idea as below. The text instructions from M4.1 stay as the reference.)
+
+**M4.3: extra modes and daily**
   - Mode parameter for `createGame(seed, mode)` in core (tests first). Daily uses `dailySeed(date)` with the date passed in by the view, so core stays free of clocks.
   - Daily rules: one result per day, same board for everyone, "already played today" state, share text.
   - Streak logic in `src/storage` (consecutive days played, resets after a missed day), with tests for month and year boundaries and time zones.
@@ -440,11 +481,10 @@ So, there's a 12/(12 + 9 + 9 + 8 + 4 + 1) chance of getting an "E". Y is counted
 **Goal:** it looks and sounds finished.
 
 - **Code**
-  - Tutorial on first run (a short guided scripted game using a fixed seed, driven by the session so it is testable).
-  - Settings: mute (saved), maybe reduced motion.
   - Light theme: a second palette in `theme.ts` and a switch, saved in storage (derive it from the same identity; see GDD section 10).
   - Remaining feel items from the GDD: multiplier flash, bigger celebration for long words, and a game-over sting check. (Tile point values in the corner are done, see M1.)
   - Accessibility pass: contrast of the green and yellow states (they are also shown by color only, so consider a second cue such as a border or marker).
+  
 - **You**
   - Choose the final palette identity if not Night Grid (the GDD lists this as undecided), and approve the light variant.
   - Optional: commission a logo, app icon and screenshot template (the GDD suggests this is the best use of money).
@@ -488,7 +528,7 @@ Case 1:
 E*
 EE, adding E at the star gives -8 (-2 for each word)
 Case 2: same scenario, but only -4, since it just totals the score of all red letters. 
-
+- What happens if top is reached, and a letter is dropped on the right? Will never be able to get it to the left? How does the code decide which side to drop it, or does user get to choose?
 - New feature: a "reserve" for either vowel or consonant. Pressing reserve and switching puts reserve back (and locks reserve option). If reserve empty, then pressing it adds active block to it. If reserve is not empty, swaps active with reserve (needs to lock the latest active vowel/consonant that was used)
 - **Leaderboards:** start with the Daily board. Needs a small backend (Supabase or Firebase).
 - **Different board sizes** can select from the menu.
@@ -547,7 +587,7 @@ word-drop/
     core/                            rules, 7 modules + 9 test files (done)
     game/
       main.ts, dictionary.ts         done (wordlists.test.ts checks the real files)
-      scenes/ Boot, Play, GameOver   done;  Menu = empty placeholder
+      scenes/ Boot, Menu, Play, GameOver, Settings, Instructions   done
       views/  BoardView, TileView, Buttons, HUD, text   done
       logic/                         labels, events, controls, session + their tests (done, M2)
     ui/

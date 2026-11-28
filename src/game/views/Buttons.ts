@@ -2,11 +2,11 @@ import type Phaser from 'phaser';
 import { BUTTON_COMMANDS } from '../logic/controls';
 import type { Command, ControlId, ControlState } from '../logic/controls';
 import type { PoolLetter } from '../logic/labels';
-import { BUTTON_ROWS, EDGE, hex, PALETTE, POINTS_SIZE, RADIUS } from '../../ui/theme';
+import { BUTTON_ROWS, EDGE, hex, HOLD_REPEAT, PALETTE, POINTS_SIZE, RADIUS } from '../../ui/theme';
 import type { Rect } from '../../ui/theme';
 import { makeLabel } from './text';
 
-export type IconName = 'pause' | 'restart' | 'left' | 'right' | 'down';
+export type IconName = 'pause' | 'restart' | 'finish' | 'settings' | 'left' | 'right' | 'down';
 
 export interface ButtonOptions {
   /** Top-left corner and size, in canvas pixels. Keep both sides at least 44 px (touch rule). */
@@ -71,6 +71,12 @@ export class Button {
   update(next: ButtonState): void {
     this.state = { ...this.state, ...next };
     this.redraw();
+  }
+
+  /** A hidden button also stops receiving touches. */
+  setVisible(visible: boolean): void {
+    this.root.setVisible(visible);
+    if (!visible) this.release();
   }
 
   private press(): void {
@@ -171,6 +177,23 @@ export class Button {
       case 'down':
         path(-8, -4, 0, 4, 8, -4);
         break;
+      case 'finish': {
+        // A flag on a pole: the "finish" mark of a race.
+        g.lineStyle(2.5, hex(PALETTE.ink));
+        path(-5, 8, -5, -8);
+        g.fillTriangle(-5, -8, 8, -4, -5, 1);
+        break;
+      }
+      case 'settings': {
+        // A cog: a ring with eight short teeth.
+        g.lineStyle(2.5, hex(PALETTE.ink));
+        g.strokeCircle(0, 0, 5);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          path(Math.cos(a) * 7, Math.sin(a) * 7, Math.cos(a) * 10, Math.sin(a) * 10);
+        }
+        break;
+      }
       case 'restart': {
         // An almost-full circle with an arrowhead at its end.
         const r = 7;
@@ -194,12 +217,8 @@ export class Button {
 
 const degToRad = (deg: number): number => (deg * Math.PI) / 180;
 
-/** How long a button is held before it repeats, and how often after that (feel, not rules). */
-const REPEAT: Partial<Record<ControlId, { delay: number; interval: number }>> = {
-  left: { delay: 220, interval: 75 },
-  down: { delay: 180, interval: 50 },
-  right: { delay: 220, interval: 75 },
-};
+/** The hold-to-repeat timings live in theme.ts, next to the piece glide they must stay in step with. */
+const REPEAT: Partial<Record<ControlId, { delay: number; interval: number }>> = HOLD_REPEAT;
 
 const ICONS: Partial<Record<ControlId, IconName>> = { left: 'left', down: 'down', right: 'right' };
 

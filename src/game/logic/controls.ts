@@ -22,8 +22,8 @@ export interface ControlState {
   disabled?: boolean;
 }
 
-/** Everything a button or key can ask for. Pause, shovel and restart are session decisions, not core actions. */
-export type Command = { type: 'action'; action: Action } | { type: 'pause' } | { type: 'shovel' } | { type: 'restart' };
+/** Everything a button or key can ask for. Pause, shovel, restart and finish are session decisions, not core actions. */
+export type Command = { type: 'action'; action: Action } | { type: 'pause' } | { type: 'shovel' } | { type: 'restart' } | { type: 'finish' };
 
 const act = (action: Action): Command => ({ type: 'action', action });
 const switchTo = (to: SwitchTarget): Command => act({ type: 'switch', to });
@@ -42,9 +42,10 @@ export const BUTTON_COMMANDS: Readonly<Record<ControlId, Command>> = {
   right: act({ type: 'moveRight' }),
 };
 
-/** The two buttons in the header. */
+/** The three buttons in the header. */
 export const PAUSE_COMMAND: Command = { type: 'pause' };
 export const RESTART_COMMAND: Command = { type: 'restart' };
+export const FINISH_COMMAND: Command = { type: 'finish' };
 
 /** Keyboard shortcuts, by Phaser key name. */
 export const KEY_BINDINGS: readonly { key: string; command: Command }[] = [

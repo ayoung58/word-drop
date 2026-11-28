@@ -41,6 +41,11 @@ export interface GameState {
   peekDropsLeft: number;
   freezeTicksLeft: number;
   over: boolean;
+  /**
+   * Fillers put on the board by finishing early. They cost nothing, whatever FILLER_COST is.
+   * Optional (absent until the player finishes early) so earlier games, saves and replays stay valid unchanged.
+   */
+  freeFillers?: number;
 }
 
 export type Action =
@@ -54,7 +59,12 @@ export type Action =
   | { type: 'wildcard' }
   | { type: 'peek' }
   | { type: 'freeze' }
-  | { type: 'shovel'; row: number; col: number };
+  | { type: 'shovel'; row: number; col: number }
+  /**
+   * Finish early: the falling piece is dropped and one filler goes into the next empty cell
+   * (bottom row first, left to right). The view sends these quickly until the board is full and the game is over.
+   */
+  | { type: 'fill' };
 
 export interface WordHit {
   text: string;
