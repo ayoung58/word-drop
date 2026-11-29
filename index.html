@@ -6,7 +6,7 @@
     <!-- ── Icons & install ─────────────────────────────────────────── -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="manifest" href="./manifest.json" />
+    <link rel="manifest" href="/manifest.json" />
 
     <!-- ── Viewport & theme ────────────────────────────────────────── -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -64,7 +64,11 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker
-            .register('./sw.js')
+            .register('/sw.js', { scope: '/' })
+            .then((reg) => {
+              // If this never logs, Chrome will not offer "Install app".
+              console.info('[Word Drop] service worker registered', reg.scope);
+            })
             .catch((err) => console.warn('[Word Drop] SW registration failed:', err));
         });
       }

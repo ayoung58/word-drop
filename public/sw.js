@@ -12,7 +12,7 @@
  * (with stale hashes) are deleted by the activate handler.
  */
 
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const CACHE_NAME    = `word-drop-v${CACHE_VERSION}`;
 
 /**
@@ -21,9 +21,9 @@ const CACHE_NAME    = `word-drop-v${CACHE_VERSION}`;
  * cached automatically the first time it is fetched — no need to list it here.
  */
 const PRECACHE = [
-  './',
-  './manifest.json',
-  './favicon.svg',
+  '/',
+  '/manifest.json',
+  '/favicon.svg',
 ];
 
 /**
@@ -31,7 +31,7 @@ const PRECACHE = [
  * The word list is large (≈ 1.4 MB) but crucial for offline play.
  */
 const PRECACHE_OPTIONAL = [
-  './words/enable.txt',
+  '/words/enable.txt',
 ];
 
 // ─── lifecycle ──────────────────────────────────────────────────────────────

@@ -1,9 +1,10 @@
 {
+  "id": "/",
   "name": "Word Drop",
   "short_name": "Word Drop",
   "description": "A falling-letter word puzzle. Place vowels, consonants and filler blocks on a grid. Close off words to score, and plan ahead to avoid penalties.",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0E1320",
@@ -12,16 +13,16 @@
   "categories": ["games"],
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
