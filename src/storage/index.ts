@@ -16,6 +16,8 @@ export interface StoredData {
   /** ISO date string of the last completed game, e.g. '2026-11-23'. */
   lastPlayedDate: string;
   settings: Settings;
+  /** The player has finished or skipped the tutorial, so it no longer starts by itself. */
+  tutorialSeen: boolean;
 }
 
 /** The game modes that can have a game in progress. Daily arrives in M4.3. */
@@ -35,7 +37,7 @@ const KEY = 'word-drop';
 const gameKey = (mode: ModeId): string => `${KEY}-game-${mode}`;
 
 const DEFAULT_SETTINGS: Settings = { muted: false, reducedMotion: false };
-const DEFAULTS: StoredData = { bestScore: 0, streak: 0, lastPlayedDate: '', settings: DEFAULT_SETTINGS };
+const DEFAULTS: StoredData = { bestScore: 0, streak: 0, lastPlayedDate: '', settings: DEFAULT_SETTINGS, tutorialSeen: false };
 
 /** A fresh copy each time, so nobody can change the defaults by changing what they were given. */
 const defaults = (): StoredData => ({ ...DEFAULTS, settings: { ...DEFAULT_SETTINGS } });
@@ -55,7 +57,7 @@ export function load(): StoredData {
     if (!raw) return defaults();
     const parsed = JSON.parse(raw) as Partial<StoredData>;
     // Spread over the defaults so a save from an older version still has every field.
-    return { ...defaults(), ...parsed, settings: readSettings(parsed.settings) };
+    return { ...defaults(), ...parsed, settings: readSettings(parsed.settings), tutorialSeen: parsed.tutorialSeen === true };
   } catch {
     // Corrupted data or storage unavailable: start fresh.
     return defaults();

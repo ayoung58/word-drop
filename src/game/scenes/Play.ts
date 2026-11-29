@@ -10,6 +10,7 @@ import type { MenuItemId, SessionEvent, Update } from '../logic/session';
 import { BoardView } from '../views/BoardView';
 import { ControlPanel } from '../views/Buttons';
 import { Hud } from '../views/HUD';
+import { playChange } from '../views/feedback';
 import { PauseMenu } from '../views/PauseMenu';
 import { openInstructions } from './Instructions';
 
@@ -87,31 +88,8 @@ export class Play extends Phaser.Scene {
   }
 
   private play(event: SessionEvent): void {
+    if (playChange(this.board, event)) return;
     switch (event.type) {
-      case 'landed':
-        this.board.landed(event.row, event.col);
-        audio.play('land');
-        break;
-      case 'wordScored':
-        this.board.wordScored(event.cells, event.pulse);
-        break;
-      case 'chime':
-        audio.play('score', event.length);
-        break;
-      case 'shoveled':
-        this.board.shoveled(event.row, event.col);
-        audio.play('shovel');
-        break;
-      case 'switched':
-        audio.play('switch');
-        break;
-      case 'powerup':
-        audio.play('powerup');
-        break;
-      case 'filled':
-        this.board.filled(event.row, event.col);
-        audio.play('fill');
-        break;
       case 'gameOver':
         audio.play('gameOver');
         break;
@@ -126,6 +104,9 @@ export class Play extends Phaser.Scene {
         break;
       case 'instructions':
         openInstructions(this);
+        break;
+      case 'startTutorial':
+        this.scene.start('Tutorial');
         break;
       case 'settingsChanged':
         this.applySettings();

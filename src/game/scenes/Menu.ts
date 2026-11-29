@@ -32,9 +32,13 @@ export class Menu extends Phaser.Scene {
     new Button(this, {
       ...MENU.classic,
       labelSize: 20,
+      pressDelay: 80,
       onPress: () => {
         const saved = model.classic.saved;
-        if (classicChoice(model) === 'ask' && saved) dialog?.show('Classic', saved.line);
+        const choice = classicChoice(model);
+        if (choice === 'ask' && saved) dialog?.show('Classic', saved.line);
+        // The first time, Classic opens the tutorial; it goes back to this menu when it is over or skipped.
+        else if (choice === 'tutorial') this.scene.start('Tutorial');
         else this.scene.start('Play', { mode: 'classic' });
       },
     }).update({ top: 'Classic', on: true });
@@ -42,8 +46,8 @@ export class Menu extends Phaser.Scene {
     // Daily arrives in M4.3. It is shown, switched off, so the menu already has its final shape.
     new Button(this, { ...MENU.daily, labelSize: 18, onPress: () => undefined }).update({ top: `Daily \u00b7 ${model.daily.note}`, disabled: !model.daily.available });
 
-    new Button(this, { ...MENU.howTo, labelSize: 18, onPress: () => openInstructions(this) }).update({ top: 'How to play' });
-    new Button(this, { ...MENU.settings, icon: 'settings', onPress: () => this.scene.start('Settings') });
+    new Button(this, { ...MENU.howTo, labelSize: 18, pressDelay: 80, onPress: () => openInstructions(this) }).update({ top: 'How to play' });
+    new Button(this, { ...MENU.settings, icon: 'settings', pressDelay: 80, onPress: () => this.scene.start('Settings') });
 
     dialog = new ContinueDialog(
       this,

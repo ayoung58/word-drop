@@ -25,7 +25,7 @@ export class PauseMenu {
     this.backing.lineStyle(1, hex(PALETTE.line));
     this.backing.strokeRoundedRect(panel.x + 0.5, panel.y + 0.5, panel.w - 1, panel.h - 1, RADIUS);
     this.blocker = scene.add.zone(panel.x + panel.w / 2, panel.y + panel.h / 2, panel.w, panel.h).setInteractive().setVisible(false);
-    this.buttons = buttons.map((rect, i) => new Button(scene, { ...rect, labelSize: 13, onPress: () => this.ids[i] && press(this.ids[i] as MenuItemId) }));
+    this.buttons = buttons.map((rect, i) => new Button(scene, { ...rect, onPress: () => this.ids[i] && press(this.ids[i] as MenuItemId) }));
     this.buttons.forEach((b) => b.setVisible(false));
   }
 

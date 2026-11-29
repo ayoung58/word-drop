@@ -7,7 +7,7 @@ import { Button } from '../views/Buttons';
 import { makeLabel } from '../views/text';
 import { openInstructions } from './Instructions';
 
-/** Sound, Motion and How to play. The two settings are saved the moment they change. */
+/** Sound, Motion, How to play and the Tutorial. The two settings are saved the moment they change. */
 export class Settings extends Phaser.Scene {
   /** Redraws the two setting buttons. Set in create(), once the buttons exist. */
   private draw: () => void = () => undefined;
@@ -18,13 +18,14 @@ export class Settings extends Phaser.Scene {
 
   create(): void {
     makeLabel(this, GAME_W / 2, SETTINGS_LAYOUT.titleY, 'SETTINGS', { size: 28 });
-    const [sound, motion, howTo] = SETTINGS_LAYOUT.buttons;
-    if (!sound || !motion || !howTo) return;
+    const [sound, motion, howTo, tutorial] = SETTINGS_LAYOUT.buttons;
+    if (!sound || !motion || !howTo || !tutorial) return;
 
     const soundButton = new Button(this, { ...sound, labelSize: 16, onPress: () => this.change('muted') });
     const motionButton = new Button(this, { ...motion, labelSize: 16, onPress: () => this.change('reducedMotion') });
-    new Button(this, { ...howTo, labelSize: 16, onPress: () => openInstructions(this) }).update({ top: 'How to play' });
-    new Button(this, { ...SETTINGS_LAYOUT.back, labelSize: 16, onPress: () => this.scene.start('Menu') }).update({ top: 'Back', on: true });
+    new Button(this, { ...howTo, labelSize: 16, pressDelay: 80, onPress: () => openInstructions(this) }).update({ top: 'How to play' });
+    new Button(this, { ...tutorial, labelSize: 16, pressDelay: 80, onPress: () => this.scene.start('Tutorial') }).update({ top: 'Tutorial' });
+    new Button(this, { ...SETTINGS_LAYOUT.back, labelSize: 16, pressDelay: 80, onPress: () => this.scene.start('Menu') }).update({ top: 'Back', on: true });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('Menu'));
 
     // Redraws both labels from what is saved, so what is shown is always what the game will do.

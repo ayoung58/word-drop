@@ -14,7 +14,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-const DEFAULTS = { bestScore: 0, streak: 0, lastPlayedDate: '', settings: { muted: false, reducedMotion: false } };
+const DEFAULTS = { bestScore: 0, streak: 0, lastPlayedDate: '', settings: { muted: false, reducedMotion: false }, tutorialSeen: false };
 
 let fake: ReturnType<typeof fakeStorage>;
 const use = (initial?: Record<string, string>): void => {
@@ -55,7 +55,7 @@ describe('load', () => {
   });
 
   it('keeps every field of a complete save', () => {
-    const saved = { bestScore: 120, streak: 3, lastPlayedDate: '2026-11-25', settings: { muted: true, reducedMotion: true } };
+    const saved = { bestScore: 120, streak: 3, lastPlayedDate: '2026-11-25', settings: { muted: true, reducedMotion: true }, tutorialSeen: true };
     use({ 'word-drop': JSON.stringify(saved) });
     expect(load()).toEqual(saved);
   });
@@ -92,6 +92,24 @@ describe('settings in the saved data', () => {
   it('are saved and read back', () => {
     save({ ...DEFAULTS, settings: { muted: true, reducedMotion: false } });
     expect(load().settings).toEqual({ muted: true, reducedMotion: false });
+  });
+});
+
+describe('the tutorial-seen flag', () => {
+  it('starts false, so a first-time player is offered the tutorial', () => {
+    expect(load().tutorialSeen).toBe(false);
+  });
+
+  it('is saved and read back', () => {
+    save({ ...DEFAULTS, tutorialSeen: true });
+    expect(load().tutorialSeen).toBe(true);
+  });
+
+  it('is false for a save from before the tutorial existed, and for a value of the wrong type', () => {
+    use({ 'word-drop': JSON.stringify({ bestScore: 9 }) });
+    expect(load().tutorialSeen).toBe(false);
+    use({ 'word-drop': JSON.stringify({ tutorialSeen: 'yes' }) });
+    expect(load().tutorialSeen).toBe(false);
   });
 });
 

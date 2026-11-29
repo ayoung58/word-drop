@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_H, BOARD_W } from '../core/config';
-import { BOARD_PX_H, BOARD_PX_W, BUTTON_ROWS, CELL, cellAtPoint, cellCenter, FADED_ALPHA, GAME_H, GAME_W, GAP, HEADER_BUTTONS, HOLD_REPEAT, HOWTO, LAYOUT, MENU, PAD_X, PAUSE_MENU, PIECE_GLIDE_MS, rowRects, SETTINGS_LAYOUT, TOUCH } from './theme';
+import { BOARD_PX_H, BOARD_PX_W, BUTTON_ROWS, CELL, cellAtPoint, cellCenter, FADED_ALPHA, GAME_H, GAME_W, GAP, HEADER_BUTTONS, HOLD_REPEAT, HOWTO, LAYOUT, MENU, PAD_X, PAUSE_MENU, PIECE_GLIDE_MS, rowRects, SETTINGS_LAYOUT, TOUCH, TUTORIAL } from './theme';
 import type { Rect } from './theme';
 
 describe('motion timings', () => {
@@ -164,8 +164,8 @@ function expectNoOverlap(rects: Rect[]): void {
 }
 
 describe('the pause menu layout', () => {
-  it('has six touch-sized buttons that do not overlap and sit inside the panel', () => {
-    expect(PAUSE_MENU.buttons).toHaveLength(6);
+  it('has seven touch-sized buttons that do not overlap and sit inside the panel', () => {
+    expect(PAUSE_MENU.buttons).toHaveLength(7);
     expectTouchable([...PAUSE_MENU.buttons]);
     expectNoOverlap([...PAUSE_MENU.buttons]);
     for (const b of PAUSE_MENU.buttons) expect(inside(b, PAUSE_MENU.panel)).toBe(true);
@@ -178,7 +178,7 @@ describe('the pause menu layout', () => {
     expect(onScreen(PAUSE_MENU.panel)).toBe(true);
   });
 
-  it('keeps the two columns inside the side margins', () => {
+  it('keeps the buttons inside the side margins', () => {
     const xs = PAUSE_MENU.buttons.map((b) => b.x);
     expect(Math.min(...xs)).toBe(PAD_X);
     const right = Math.max(...PAUSE_MENU.buttons.map((b) => b.x + b.w));
@@ -232,5 +232,26 @@ describe('the How to play and settings layouts', () => {
     const all = [...SETTINGS_LAYOUT.buttons, SETTINGS_LAYOUT.back];
     expectTouchable(all);
     expectNoOverlap(all);
+  });
+});
+
+describe('the tutorial layout', () => {
+  it('puts the lesson card exactly over the top rows of the board, and no further', () => {
+    const rowsBottom = LAYOUT.boardY + TUTORIAL.coveredRows * (CELL + GAP) - GAP;
+    expect(TUTORIAL.card.y).toBe(LAYOUT.boardY);
+    expect(TUTORIAL.card.y + TUTORIAL.card.h).toBe(rowsBottom);
+    // The first row under the card is where pieces start, and it is fully visible.
+    expect(cellCenter(TUTORIAL.coveredRows, 0).y - CELL / 2).toBeGreaterThan(rowsBottom);
+    expect(onScreen(TUTORIAL.card)).toBe(true);
+  });
+
+  it('keeps the Next button touch-sized and inside the card', () => {
+    expectTouchable([TUTORIAL.button]);
+    expect(inside(TUTORIAL.button, TUTORIAL.card)).toBe(true);
+  });
+
+  it('leaves a text area wide enough for the longest caption', () => {
+    expect(TUTORIAL.textW).toBeGreaterThan(280);
+    expect(TUTORIAL.textY).toBeGreaterThan(TUTORIAL.titleY);
   });
 });

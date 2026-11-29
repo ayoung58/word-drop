@@ -11,6 +11,15 @@ export const BOARD_H = 10;
  */
 export const MIN_WORD_LENGTH = 3;
 
+/**
+ * How a bad run is charged when letters sit in several of them at once (an open design question, roadmap M8):
+ * - 'perRun':    every bad run costs its letters, so a letter in two runs is paid twice. A 2 x 2 block of E costs 2+2+2+2 = 8. (As built.)
+ * - 'perLetter': every red letter costs once, however many runs it is in. The same block costs 1+1+1+1 = 4.
+ * Change this one line to switch the whole game (and the tutorial, which reads it) between the two.
+ */
+export type PenaltyRule = 'perRun' | 'perLetter';
+export const PENALTY_RULE: PenaltyRule = 'perRun';
+
 /** Points a filler costs. 0 for now (a design decision from the first ten playtest games); the rule stays so it can be tuned in M3. */
 export const FILLER_COST = 0;
 export const SHOVEL_COST = 5;

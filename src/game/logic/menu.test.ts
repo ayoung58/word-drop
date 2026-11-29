@@ -68,12 +68,28 @@ describe('menuModel', () => {
 });
 
 describe('classicChoice', () => {
-  it('starts a new game straight away when there is nothing to continue', () => {
-    expect(classicChoice(menuModel(fakeStore()))).toBe('new');
+  it('starts a new game straight away when the tutorial is done and there is nothing to continue', () => {
+    expect(classicChoice(menuModel(fakeStore({ tutorialSeen: true })))).toBe('new');
   });
 
   it('asks Continue or New game when a game was saved', () => {
-    const store = fakeStore();
+    const store = fakeStore({ tutorialSeen: true });
+    store.saveGame('classic', toSavedGame(playedState(), 5));
+    expect(classicChoice(menuModel(store))).toBe('ask');
+  });
+
+  // M4.2: the tutorial starts by itself the first time Classic is pressed, and never again once it was finished or skipped.
+  it('starts the tutorial the first time, before any game', () => {
+    expect(classicChoice(menuModel(fakeStore()))).toBe('tutorial');
+  });
+
+  it('does not offer the tutorial again once it was seen', () => {
+    expect(menuModel(fakeStore({ tutorialSeen: true })).tutorialSeen).toBe(true);
+    expect(classicChoice(menuModel(fakeStore({ tutorialSeen: true })))).not.toBe('tutorial');
+  });
+
+  it('lets a player with a saved game continue it, even if the tutorial was never seen', () => {
+    const store = fakeStore({ tutorialSeen: false });
     store.saveGame('classic', toSavedGame(playedState(), 5));
     expect(classicChoice(menuModel(store))).toBe('ask');
   });

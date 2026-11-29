@@ -63,6 +63,8 @@ export type SessionEvent =
   | { type: 'exitToMenu' }
   /** How to play was pressed in the pause menu: show the instructions on top of the game. */
   | { type: 'instructions' }
+  /** Tutorial was pressed in the pause menu (the game has been saved): leave the game and start the tutorial. */
+  | { type: 'startTutorial' }
   /** Sound or Motion changed: apply it (mute the audio, change the animations). */
   | { type: 'settingsChanged' };
 
@@ -87,7 +89,7 @@ export interface HudModel {
   status: string;
 }
 
-export type MenuItemId = 'resume' | 'exit' | 'finish' | 'instructions' | 'sound' | 'motion';
+export type MenuItemId = 'resume' | 'exit' | 'finish' | 'instructions' | 'tutorial' | 'sound' | 'motion';
 
 /** One button of the pause menu. The list is in reading order, two per row. */
 export interface MenuItem {
@@ -305,7 +307,7 @@ export class PlaySession {
     }
   }
 
-  /** The six buttons of the pause menu and what they say right now. */
+  /** The seven buttons of the pause menu and what they say right now. */
   menuItems(): MenuItem[] {
     const finishArmed = this.finishArmed;
     return [
@@ -313,6 +315,7 @@ export class PlaySession {
       { id: 'exit', label: 'Exit to menu', armed: false },
       { id: 'finish', label: finishArmed ? 'Tap again' : 'End game', armed: finishArmed },
       { id: 'instructions', label: 'How to play', armed: false },
+      { id: 'tutorial', label: 'Tutorial', armed: false },
       { id: 'sound', label: settingLabel('muted', this.current), armed: false },
       { id: 'motion', label: settingLabel('reducedMotion', this.current), armed: false },
     ];
@@ -325,7 +328,9 @@ export class PlaySession {
       case 'resume':
         return this.togglePause();
       case 'exit':
-        return this.exit();
+        return this.leaveSaved('exitToMenu');
+      case 'tutorial':
+        return this.leaveSaved('startTutorial');
       case 'finish':
         return this.requestFinish();
       case 'instructions':
@@ -389,25 +394,27 @@ export class PlaySession {
   }
 
   /**
-   * Puts in the fillers that are due. Normally one per FINISH_STEP_MS; with reduced motion all of them at once.
+   * Puts in the fillers that are due, one per FINISH_STEP_MS. Reduced motion does not change this: the fill-in is
+   * what tells the player the game is ending, and testing showed it feels wrong when the board just fills at once.
    * Each one goes through core, so words that close are scored and announced like any other.
    */
   private fill(): Update {
     let update = NOTHING;
-    const step = this.current.reducedMotion ? 0 : FINISH_STEP_MS;
-    while (!this.game.over && this.sinceFill >= step) {
-      this.sinceFill -= step;
+    while (!this.game.over && this.sinceFill >= FINISH_STEP_MS) {
+      this.sinceFill -= FINISH_STEP_MS;
       update = merge(update, this.apply({ type: 'fill' }));
-      if (step === 0) this.sinceFill = 0;
     }
     return update;
   }
 
-  /** Exit to menu: the game is saved so it can be continued (a game with no landed piece is not worth saving). */
-  private exit(): Update {
+  /**
+   * Leaving from the pause menu, to the main menu or on to the tutorial: the game is saved so it can be continued
+   * (a game with no landed piece is not worth saving). The tutorial never touches the save, so Continue is still there after it.
+   */
+  private leaveSaved(event: 'exitToMenu' | 'startTutorial'): Update {
     if (this.game.placed > 0) this.autosave();
     else this.store.clearGame(this.mode);
-    return { events: [{ type: 'exitToMenu' }], redraw: 'none' };
+    return { events: [{ type: event }], redraw: 'none' };
   }
 
   private change(key: keyof Settings): Update {

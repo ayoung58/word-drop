@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGrid, setCell } from './board';
 import { evaluate } from './scoring';
-import { BOARD_H, BOARD_W, FILLER_COST, MIN_WORD_LENGTH } from './config';
+import { BOARD_H, BOARD_W, FILLER_COST, MIN_WORD_LENGTH, PENALTY_RULE } from './config';
 import { createDictionary } from './words';
 import type { Cell, Grid } from './types';
 
@@ -375,5 +375,114 @@ describe('evaluate: the board score and the shovel penalty are shown apart', () 
     const e = evaluate(b, dict);
     expect(e.shovelPenalty).toBe(0);
     expect(e.boardScore).toBe(e.score);
+  });
+});
+// The open design question from the roadmap (M8): when letters sit in several bad runs at once, does the
+// penalty count every run ('perRun', the rule as built) or every red letter once ('perLetter')?
+// Both are kept in core behind PENALTY_RULE so the choice is one line, and the tutorial follows whichever is set.
+describe('evaluate: penalty rule', () => {
+  const block = (): ReturnType<typeof board> => {
+    const b = board();
+    draw(b, 'EE', 'EE'); // a 2 x 2 block: four pairs (two across, two down), four red letters
+    return b;
+  };
+  const corner = (): ReturnType<typeof board> => {
+    const b = board();
+    draw(b, 'E ', 'EE'); // an L: two pairs, three red letters
+    return b;
+  };
+
+  it('perRun charges every pair: the block costs 2 + 2 + 2 + 2', () => {
+    expect(evaluate(block(), dict, { penaltyRule: 'perRun' }).penaltyPoints).toBe(8);
+    expect(evaluate(corner(), dict, { penaltyRule: 'perRun' }).penaltyPoints).toBe(4);
+  });
+
+  it('perLetter charges every red letter once: the block costs 1 + 1 + 1 + 1', () => {
+    expect(evaluate(block(), dict, { penaltyRule: 'perLetter' }).penaltyPoints).toBe(4);
+    expect(evaluate(corner(), dict, { penaltyRule: 'perLetter' }).penaltyPoints).toBe(3);
+  });
+
+  it('the two rules agree when no letter sits in two bad runs', () => {
+    const b = board();
+    draw(b, 'CA', '  ', 'EE');
+    const perRun = evaluate(b, dict, { penaltyRule: 'perRun' });
+    expect(perRun.penaltyPoints).toBe(evaluate(b, dict, { penaltyRule: 'perLetter' }).penaltyPoints);
+  });
+
+  it('only changes the total: the bad runs themselves (and so the red borders) are the same', () => {
+    const a = evaluate(block(), dict, { penaltyRule: 'perRun' });
+    const l = evaluate(block(), dict, { penaltyRule: 'perLetter' });
+    expect(l.badRuns).toEqual(a.badRuns);
+  });
+
+  it('words, fillers and the shovel are unaffected, and the board score follows the chosen total', () => {
+    const b = block();
+    word(b, 9, 0, 'CAT');
+    setCell(b.grid, 9, 3, F);
+    b.spent = 5;
+    const e = evaluate(b, dict, { penaltyRule: 'perLetter' });
+    expect(e.wordPoints).toBe(5);
+    expect(e.boardScore).toBe(5 - 4);
+    expect(e.score).toBe(5 - 4 - 5);
+  });
+
+  it('follows PENALTY_RULE when no option is given, and the game ships with the per-run rule', () => {
+    expect(PENALTY_RULE).toBe('perRun');
+    expect(evaluate(block(), dict).penaltyPoints).toBe(evaluate(block(), dict, { penaltyRule: PENALTY_RULE }).penaltyPoints);
+  });
+});
+
+// The open design question from the roadmap (M8): when letters sit in several bad runs at once, does the
+// penalty count every run ('perRun', the rule as built) or every red letter once ('perLetter')?
+// Both are kept in core behind PENALTY_RULE so the choice is one line, and the tutorial follows whichever is set.
+describe('evaluate: penalty rule', () => {
+  const block = (): ReturnType<typeof board> => {
+    const b = board();
+    draw(b, 'EE', 'EE'); // a 2 x 2 block: four pairs (two across, two down), four red letters
+    return b;
+  };
+  const corner = (): ReturnType<typeof board> => {
+    const b = board();
+    draw(b, 'E ', 'EE'); // an L: two pairs, three red letters
+    return b;
+  };
+
+  it('perRun charges every pair: the block costs 2 + 2 + 2 + 2', () => {
+    expect(evaluate(block(), dict, { penaltyRule: 'perRun' }).penaltyPoints).toBe(8);
+    expect(evaluate(corner(), dict, { penaltyRule: 'perRun' }).penaltyPoints).toBe(4);
+  });
+
+  it('perLetter charges every red letter once: the block costs 1 + 1 + 1 + 1', () => {
+    expect(evaluate(block(), dict, { penaltyRule: 'perLetter' }).penaltyPoints).toBe(4);
+    expect(evaluate(corner(), dict, { penaltyRule: 'perLetter' }).penaltyPoints).toBe(3);
+  });
+
+  it('the two rules agree when no letter sits in two bad runs', () => {
+    const b = board();
+    draw(b, 'CA', '  ', 'EE');
+    const perRun = evaluate(b, dict, { penaltyRule: 'perRun' });
+    expect(perRun.penaltyPoints).toBe(evaluate(b, dict, { penaltyRule: 'perLetter' }).penaltyPoints);
+  });
+
+  it('only changes the total: the bad runs themselves (and so the red borders) are the same', () => {
+    const a = evaluate(block(), dict, { penaltyRule: 'perRun' });
+    const l = evaluate(block(), dict, { penaltyRule: 'perLetter' });
+    expect(l.badRuns).toEqual(a.badRuns);
+  });
+
+  it('words, fillers and the shovel are unaffected, and the board score follows the chosen total', () => {
+    const b = block();
+    word(b, 9, 0, 'CAT');
+    setCell(b.grid, 9, 3, F);
+    b.spent = 5;
+    const e = evaluate(b, dict, { penaltyRule: 'perLetter' });
+    expect(e.wordPoints).toBe(5);
+    expect(e.boardScore).toBe(5 - 4);
+    expect(e.score).toBe(5 - 4 - 5);
+  });
+
+  it('follows PENALTY_RULE when no option is given, and the game ships with the per-run rule', () => {
+    expect(PENALTY_RULE).toBe('perRun');
+    expect(evaluate(block(), dict).penaltyPoints).toBe(evaluate(block(), dict, { penaltyRule: PENALTY_RULE }).penaltyPoints);
   });
 });

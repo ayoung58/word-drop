@@ -216,8 +216,7 @@ describe('finishing early with reduced motion', () => {
   it('ends the game once every cell is filled, and scores words the fillers close', () => {
     const s = make(reduced());
     withOpenCat(s);
-    confirmFinish(s);
-    const events = s.frame(FINISH_STEP_MS * BOARD_W * BOARD_H).events;
+    const events = [...confirmFinish(s).events, ...s.frame(FINISH_STEP_MS * BOARD_W * BOARD_H).events];
     expect(s.state.over).toBe(true);
     expect(events.some((e) => e.type === 'gameOver')).toBe(true);
     expect(events.some((e) => e.type === 'chime')).toBe(true);
@@ -226,6 +225,8 @@ describe('finishing early with reduced motion', () => {
   it('waits a shorter time before the Game Over screen', () => {
     const s = make(reduced());
     confirmFinish(s);
+    s.frame(FINISH_STEP_MS * BOARD_W * BOARD_H); // let the fill-in run to the end first
+    expect(s.state.over).toBe(true);
     expect(s.frame(GAME_OVER_DELAY_REDUCED_MS - 1).events).toEqual([]);
     expect(s.frame(1).events[0]).toMatchObject({ type: 'showGameOver' });
     expect(GAME_OVER_DELAY_REDUCED_MS).toBeLessThan(GAME_OVER_DELAY_MS);
@@ -239,13 +240,13 @@ describe('finishing early with reduced motion', () => {
 });
 
 describe('the pause menu', () => {
-  it('opens with the Pause command and shows six items in a fixed order', () => {
+  it('opens with the Pause command and shows seven items in a fixed order', () => {
     const s = make();
     expect(s.menuOpen).toBe(false);
     s.press(PAUSE_COMMAND);
     expect(s.menuOpen).toBe(true);
-    expect(s.menuItems().map((i) => i.id)).toEqual(['resume', 'exit', 'finish', 'instructions', 'sound', 'motion']);
-    expect(s.menuItems().map((i) => i.label)).toEqual(['Resume', 'Exit to menu', 'End game', 'How to play', 'Sound: On', 'Motion: Full']);
+    expect(s.menuItems().map((i) => i.id)).toEqual(['resume', 'exit', 'finish', 'instructions', 'tutorial', 'sound', 'motion']);
+    expect(s.menuItems().map((i) => i.label)).toEqual(['Resume', 'Exit to menu', 'End game', 'How to play', 'Tutorial', 'Sound: On', 'Motion: Full']);
   });
 
   it('is not open while the shovel is armed (that is a pause, but not the menu)', () => {
@@ -266,7 +267,7 @@ describe('the pause menu', () => {
 
   it('does nothing when its items are pressed while it is closed (a stray tap cannot exit or end the game)', () => {
     const s = make();
-    for (const id of ['resume', 'exit', 'finish', 'instructions', 'sound', 'motion'] as const) expect(s.menu(id)).toEqual(NOTHING);
+    for (const id of ['resume', 'exit', 'finish', 'instructions', 'tutorial', 'sound', 'motion'] as const) expect(s.menu(id)).toEqual(NOTHING);
     expect(s.finishArmed).toBe(false);
     expect(s.settings.muted).toBe(false);
   });
@@ -309,7 +310,7 @@ describe('the pause menu', () => {
       s.togglePause();
       s.menu('sound');
       s.menu('motion');
-      expect(s.menuItems().map((i) => i.label).slice(4)).toEqual(['Sound: Off', 'Motion: Reduced']);
+      expect(s.menuItems().map((i) => i.label).slice(5)).toEqual(['Sound: Off', 'Motion: Reduced']);
       s.menu('sound');
       expect(s.settings.muted).toBe(false);
     });
@@ -318,7 +319,7 @@ describe('the pause menu', () => {
       const s = make(fakeStore({ settings: { muted: true, reducedMotion: true } }));
       expect(s.settings).toEqual({ muted: true, reducedMotion: true });
       s.togglePause();
-      expect(s.menuItems().slice(4).map((i) => i.label)).toEqual(['Sound: Off', 'Motion: Reduced']);
+      expect(s.menuItems().slice(5).map((i) => i.label)).toEqual(['Sound: Off', 'Motion: Reduced']);
     });
   });
 
@@ -366,9 +367,47 @@ describe('the pause menu', () => {
     });
   });
 
+  describe('Tutorial', () => {
+    it('saves the game like Exit to menu, then asks for the tutorial', () => {
+      const store = fakeStore();
+      const s = make(store);
+      land(s, 2);
+      s.togglePause();
+      expect(s.menu('tutorial')).toEqual({ events: [{ type: 'startTutorial' }], redraw: 'none' });
+      expect(store.gameSaves.length).toBeGreaterThan(0);
+    });
+
+    it('does not save a game with nothing placed (nothing worth continuing)', () => {
+      const store = fakeStore();
+      const s = make(store);
+      s.togglePause();
+      s.menu('tutorial');
+      expect(store.gameSaves).toEqual([]);
+    });
+  });
+
   describe('Exit to menu', () => {
     it('asks the screen to go to the main menu', () => {
       const s = make();
       land(s, 2);
       s.togglePause();
-  
+      expect(s.menu('exit')).toEqual({ events: [{ type: 'exitToMenu' }], redraw: 'none' });
+    });
+
+    it('is not possible once the game is over', () => {
+      const s = make();
+      confirmFinish(s);
+      expect(s.menu('exit')).toEqual(NOTHING);
+    });
+  });
+});
+
+describe('the header status', () => {
+  it('shows FINISHING while the board fills, after TAP AGAIN', () => {
+    const s = make();
+    s.press(FINISH_COMMAND);
+    expect(s.status()).toBe('TAP AGAIN');
+    s.press(FINISH_COMMAND);
+    expect(s.status()).toBe('FINISHING');
+  });
+});

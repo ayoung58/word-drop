@@ -22,6 +22,8 @@ export interface SavedSummary {
 export interface MenuModel {
   bestLine: string;
   streakLine: string;
+  /** The player has finished or skipped the tutorial. */
+  tutorialSeen: boolean;
   classic: { saved: SavedSummary | null };
   daily: { available: boolean; note: string };
 }
@@ -38,13 +40,18 @@ export function menuModel(store: MenuStore): MenuModel {
   return {
     bestLine: `BEST ${data.bestScore}`,
     streakLine: `STREAK ${data.streak}`,
+    tutorialSeen: data.tutorialSeen,
     classic: { saved: summarize(store.loadGame('classic')) },
     // Daily (and the streak that goes with it) arrives in M4.3.
     daily: { available: false, note: DAILY_NOTE },
   };
 }
 
-/** Pressing Classic: with a saved game, ask Continue or New game; without one, just start. */
-export function classicChoice(model: MenuModel): 'ask' | 'new' {
-  return model.classic.saved ? 'ask' : 'new';
+/**
+ * Pressing Classic. With a saved game, ask Continue or New game (that player has clearly played before).
+ * Otherwise the first time ever starts the tutorial, and after that a new game starts straight away.
+ */
+export function classicChoice(model: MenuModel): 'ask' | 'tutorial' | 'new' {
+  if (model.classic.saved) return 'ask';
+  return model.tutorialSeen ? 'new' : 'tutorial';
 }

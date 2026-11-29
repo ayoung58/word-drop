@@ -20,6 +20,12 @@ export interface ButtonOptions {
   labelSize?: number;
   /** Hold the button to fire onPress again: first after `delay` ms, then every `interval` ms. */
   repeat?: { delay: number; interval: number };
+  /**
+   * Delay the `onPress` callback by this many milliseconds after the visual press.
+   * Use on scene-switching buttons: without it the scene changes before Phaser renders the pressed state.
+   * The scale pop plays immediately; only the action is delayed.
+   */
+  pressDelay?: number;
 }
 
 /** What a button shows. Decided in logic/controls.ts; the button only draws it. */
@@ -83,7 +89,16 @@ export class Button {
     if (this.state.disabled) return;
     this.pressed = true;
     this.redraw();
-    this.o.onPress();
+    // A quick scale-down squish on every press makes it feel like a real button (mobile-first).
+    this.root.setScale(1);
+    this.scene.tweens.killTweensOf(this.root);
+    this.scene.tweens.add({ targets: this.root, scaleX: 0.93, scaleY: 0.93, duration: 55, yoyo: true, ease: 'Quad.easeOut' });
+    if (this.o.pressDelay) {
+      // Delay action so the pressed state renders before the scene changes (scene-switching buttons only).
+      this.scene.time.delayedCall(this.o.pressDelay, () => this.o.onPress());
+    } else {
+      this.o.onPress();
+    }
     const repeat = this.o.repeat;
     if (!repeat) return;
     this.delayTimer = this.scene.time.delayedCall(repeat.delay, () => {

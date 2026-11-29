@@ -1,4 +1,4 @@
-# Word Drop: Game Design and Build Plan
+﻿# Word Drop: Game Design and Build Plan
 
 *Working title. Updated November 2026. Written for a solo developer building with Cursor, targeting Android.*
 
@@ -21,7 +21,7 @@ Word Drop is a falling-letter puzzle where you build a crossword as you play. Ea
 - **Words:** a word counts only if it is a full run of letters bounded at both ends by the board edge or a filler block. MAYBE followed by a wall counts; MAYBEJ does not.
 - **Directions:** words read left to right and top to bottom. Both count.
 - **Length:** words need at least 3 letters. This is a setting (`MIN_WORD_LENGTH`). Changing it changes both what scores and what is penalised, see the next item.
-- **Letters that are not a word:** two or more letters in a row (across or down) that do not form a word cost the plain points of their letters, whether or not the run is closed off. A single letter on its own costs nothing. A valid word that is not closed yet neither scores nor costs. Premium squares multiply words only, never penalties. A letter that is in a bad run across and a bad run down is paid for twice. Example (`.` is a filler):
+- **Letters that are not a word:** two or more letters in a row (across or down) that do not form a word cost the plain points of their letters, whether or not the run is closed off. A single letter on its own costs nothing. A valid word that is not closed yet neither scores nor costs. Premium squares multiply words only, never penalties. A letter that is in a bad run across and a bad run down is paid for twice (one line in src/core/config.ts, PENALTY_RULE, can switch this to charging each red letter once; the tutorial follows it). Example (`.` is a filler):
 
   ```text
   GEAR.
@@ -37,7 +37,8 @@ Word Drop is a falling-letter puzzle where you build a crossword as you play. Ea
 - **Letter frequency:** letters are drawn with the Scrabble tile frequencies: one pool for vowels (E is 12 chances in 43) and one for consonants (55 chances). Y is in both pools, one chance each. The Scrabble blank is not drawn, because the Wildcard powerup is the blank.
 - **Speed:** pieces fall at one fixed speed (700 ms per row). The game does not speed up.
 - **Finish early:** the player can end a game before it is over. The falling piece is discarded and every empty cell is filled with a filler block, bottom row first, quickly. These fillers are free, and any word they close scores. The final score is saved if it beats the best. Restart (a new game from the header) never saves the old score.
-- **Pause:** a pause button freezes everything and opens a small menu: Resume, Exit to menu, End game (same as finish early), How to play, Sound and Motion. The board stays visible but faded, along with the score, and the Restart and Finish buttons are disabled until the menu is closed. Arming the shovel also pauses the game until a tile is tapped. Exiting to the menu saves the game so it can be continued (resuming starts paused).
+- **Pause:** a pause button freezes everything and opens a small menu: Resume, Exit to menu, End game (same as finish early), How to play, Tutorial, Sound and Motion. The board stays visible but faded, along with the score, and the Restart and Finish buttons are disabled until the menu is closed. Arming the shovel also pauses the game until a tile is tapped. Exiting to the menu saves the game so it can be continued (resuming starts paused).
+- **Tutorial:** eleven short interactive lessons on a real board (moving, switching, words and walls, a bad run that becomes pending and then scores, several bad runs, premium squares, the four powerups, finishing early). Only the button a step teaches works. It starts by itself the first time Classic is tapped, has a Skip button that counts as seen, can be replayed from Settings and the pause menu, and always returns to the main menu. It never changes the saved game, best score or settings.
 
 ## 4. Powerups
 

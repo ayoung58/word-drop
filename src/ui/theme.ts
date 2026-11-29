@@ -114,26 +114,27 @@ export const HOLD_REPEAT = {
 
 /**
  * The pause menu replaces the three button rows under the board, so the whole board stays visible while the game is paused.
- * Six buttons in two columns: Resume, Exit / End game, How to play / Sound, Motion.
+ * Seven buttons: two columns (Resume, Exit / End game, How to play), then one row of three (Tutorial, Sound, Motion).
  */
 const PAUSE_MENU_GAP = 8;
 export const PAUSE_MENU = (() => {
   const top = LAYOUT.switchY;
   const bottom = LAYOUT.moveY + LAYOUT.moveH;
   const panel: Rect = { x: PAD_X, y: top, w: GAME_W - PAD_X * 2, h: bottom - top };
-  const w = (panel.w - PAUSE_MENU_GAP) / 2;
+  const half = (panel.w - PAUSE_MENU_GAP) / 2;
+  const third = (panel.w - PAUSE_MENU_GAP * 2) / 3;
   // Three rows of touch-sized buttons, centred in the panel.
   const used = TOUCH * 3 + PAUSE_MENU_GAP * 2;
   const y0 = top + (panel.h - used) / 2;
-  const buttons: Rect[] = Array.from({ length: 6 }, (_, i) => ({
-    x: panel.x + (i % 2) * (w + PAUSE_MENU_GAP),
-    y: y0 + Math.floor(i / 2) * (TOUCH + PAUSE_MENU_GAP),
-    w,
-    h: TOUCH,
-  }));
+  const rowY = (row: number): number => y0 + row * (TOUCH + PAUSE_MENU_GAP);
+  const buttons: (Rect & { labelSize: number })[] = Array.from({ length: 7 }, (_, i) =>
+    i < 4
+      ? { x: panel.x + (i % 2) * (half + PAUSE_MENU_GAP), y: rowY(Math.floor(i / 2)), w: half, h: TOUCH, labelSize: 13 }
+      : // The narrow buttons get smaller type so "Motion: Reduced" fits.
+        { x: panel.x + (i - 4) * (third + PAUSE_MENU_GAP), y: rowY(2), w: third, h: TOUCH, labelSize: 11 },
+  );
   return { panel, buttons } as const;
 })();
-
 /** The main menu: title, best and streak, three wide buttons, and the settings icon in the top right corner. */
 export const MENU = (() => {
   const w = GAME_W - PAD_X * 2;
@@ -172,12 +173,35 @@ export const HOWTO = {
   cellGap: 3,
 } as const;
 
-/** The settings screen: one button per setting, then How to play, then Back. */
+/** The settings screen: one button per setting, then How to play, then Tutorial, then Back. */
 export const SETTINGS_LAYOUT = {
   titleY: 80,
-  buttons: [0, 1, 2].map((i): Rect => ({ x: PAD_X, y: 150 + i * 68, w: GAME_W - PAD_X * 2, h: 56 })),
+  buttons: [0, 1, 2, 3].map((i): Rect => ({ x: PAD_X, y: 150 + i * 68, w: GAME_W - PAD_X * 2, h: 56 })),
   back: { x: PAD_X, y: 574, w: GAME_W - PAD_X * 2, h: 48 } as Rect,
 } as const;
+
+/**
+ * The tutorial screen. The lesson card sits over the top `coveredRows` rows of the board (lessons keep their action
+ * below them), so the lesson text never hides the play. TUTORIAL_SPAWN_ROW in the lesson data is the first row under the card (tested).
+ */
+export const TUTORIAL = (() => {
+  const coveredRows = 4;
+  const card: Rect = { x: PAD_X, y: LAYOUT.boardY, w: GAME_W - PAD_X * 2, h: coveredRows * CELL + (coveredRows - 1) * GAP };
+  const pad = 14;
+  const button: Rect = { x: card.x + card.w - pad - 124, y: card.y + card.h - TOUCH - 6, w: 124, h: TOUCH };
+  return {
+    coveredRows,
+    card,
+    pad,
+    titleY: card.y + 17,
+    textY: card.y + 34,
+    textW: card.w - pad * 2,
+    button,
+    /** Fixed width and line height of the caption, so the layout does not depend on the font loading. */
+    textSize: 13,
+    lineSpacing: 3,
+  } as const;
+})();
 
 /** Centre of a board cell, in canvas pixels. */
 export function cellCenter(row: number, col: number): { x: number; y: number } {

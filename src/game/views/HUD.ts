@@ -36,7 +36,11 @@ export class Hud {
   private counter: Phaser.Tweens.Tween | null = null;
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, press: (command: Command) => void) {
+  /**
+   * In the tutorial, pass `onSkip` to put a "Skip" button at the restart-icon position. The pause icon and
+   * finish flag stay where they are, so the tutorial header looks like the game header.
+   */
+  constructor(scene: Phaser.Scene, press: (command: Command) => void, onSkip?: () => void) {
     this.scene = scene;
     const top = LAYOUT.headerY;
 
@@ -51,7 +55,10 @@ export class Hud {
     const { pauseX, finishX, restartX } = HEADER_BUTTONS;
     this.pauseButton = new Button(scene, { x: pauseX, y: top, w: TOUCH, h: TOUCH, icon: 'pause', onPress: () => press(PAUSE_COMMAND) });
     this.finishButton = new Button(scene, { x: finishX, y: top, w: TOUCH, h: TOUCH, icon: 'finish', onPress: () => press(FINISH_COMMAND) });
-    this.restartButton = new Button(scene, { x: restartX, y: top, w: TOUCH, h: TOUCH, icon: 'restart', onPress: () => press(RESTART_COMMAND) });
+    this.restartButton = onSkip
+      ? new Button(scene, { x: restartX, y: top, w: TOUCH, h: TOUCH, labelSize: 13, onPress: onSkip })
+      : new Button(scene, { x: restartX, y: top, w: TOUCH, h: TOUCH, icon: 'restart', onPress: () => press(RESTART_COMMAND) });
+    if (onSkip) this.restartButton.update({ top: 'Skip' });
 
     // The message sits on a solid backing between the score and the buttons, over the shovel total.
     const statusW = restartX - 6 - STATUS_X;
@@ -62,7 +69,7 @@ export class Hud {
   }
 
   /** Draws what the session says the header should show. With `animate`, the score counts up (or down) to its new value. */
-  render(model: HudModel, animate: boolean): void {
+  render(model: HudModel, animate: boolean, finish?: { disabled: boolean; on: boolean }): void {
     this.setScore(model.score, animate);
     // Hidden until the shovel has been used at least once.
     const visible = model.shovelCaption !== null;
@@ -72,7 +79,8 @@ export class Hud {
     // The pause button stays live: it is the way back out of the menu. Restart and Finish are off, so neither
     // can be hit by mistake (the session ignores them too; this is what the player sees).
     this.restartButton.update({ disabled: model.faded });
-    this.finishButton.update({ disabled: model.faded });
+    // The tutorial decides for itself when the flag works, and outlines it when it is the thing to press.
+    this.finishButton.update(finish ?? { disabled: model.faded });
     const labelAlpha = model.faded ? FADED_ALPHA : LABEL_ALPHA;
     this.scoreLabel.setAlpha(labelAlpha);
     this.shovelLabel.setAlpha(labelAlpha);

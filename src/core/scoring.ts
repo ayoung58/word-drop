@@ -1,4 +1,5 @@
-import { BOARD_H, BOARD_W, FILLER_COST, MIN_WORD_LENGTH, letterValue } from './config';
+import { BOARD_H, BOARD_W, FILLER_COST, MIN_WORD_LENGTH, PENALTY_RULE, letterValue } from './config';
+import type { PenaltyRule } from './config';
 import { cellAt, countFillers } from './board';
 import type { Dictionary } from './words';
 import type { BadRun, Evaluation, GameState, Grid, WordHit } from './types';
@@ -10,6 +11,8 @@ export interface EvaluateOptions {
   minLength?: number;
   /** Points one filler costs. Defaults to FILLER_COST; passing it lets tests check the fill-in rule while the real cost is 0. */
   fillerCost?: number;
+  /** How bad runs are totalled. Defaults to PENALTY_RULE; see config.ts. */
+  penaltyRule?: PenaltyRule;
 }
 
 interface Context {
@@ -75,6 +78,16 @@ function scanLine(line: Pos[], direction: WordHit['direction'], ctx: Context, ou
   }
 }
 
+/** What the bad runs cost in total. Under 'perLetter' a cell shared by two runs is counted once. */
+function totalPenalty(badRuns: readonly BadRun[], rule: PenaltyRule, grid: Grid): number {
+  if (rule === 'perRun') return badRuns.reduce((n, b) => n + b.penalty, 0);
+  const cells = new Map<string, Pos>();
+  for (const run of badRuns) for (const p of run.cells) cells.set(`${p[0]},${p[1]}`, p);
+  let sum = 0;
+  for (const p of cells.values()) sum += letterValue(letterAt(grid, p) ?? '');
+  return sum;
+}
+
 /**
  * Reads every row and column of the board.
  *
@@ -94,7 +107,7 @@ export function evaluate(state: Pick<GameState, 'grid' | 'premium' | 'spent' | '
     scanLine(Array.from({ length: BOARD_H }, (_, r): Pos => [r, c]), 'down', ctx, found);
   }
   const wordTotal = found.words.reduce((n, w) => n + w.points, 0);
-  const penaltyPoints = found.badRuns.reduce((n, b) => n + b.penalty, 0);
+  const penaltyPoints = totalPenalty(found.badRuns, options.penaltyRule ?? PENALTY_RULE, state.grid);
   const fillerCount = countFillers(state.grid);
   // Fillers added by finishing early are free, so only the ones the player placed are charged.
   const paidFillers = Math.max(0, fillerCount - (state.freeFillers ?? 0));
