@@ -18,7 +18,7 @@ export interface FakeStore extends Store {
 export function fakeStore(initial: Partial<StoredData> = {}): FakeStore {
   const store: FakeStore = {
     saves: [],
-    data: { bestScore: 0, streak: 0, lastPlayedDate: '', settings: { muted: false, reducedMotion: false }, tutorialSeen: false, ...initial },
+    data: { bestScore: 0, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false }, tutorialSeen: false, ...initial },
     games: {},
     gameSaves: [],
     clears: [],

@@ -11,9 +11,13 @@ export class ContinueDialog {
   private readonly parts: { setVisible(v: boolean): unknown }[] = [];
   private readonly mode: Phaser.GameObjects.Text;
   private readonly summary: Phaser.GameObjects.Text;
+  private readonly note: Phaser.GameObjects.Text;
+  /** What the two buttons do. Set by show, so one popup serves Classic and Daily. */
+  private onContinue: () => void = () => undefined;
+  private onNew: () => void = () => undefined;
   private readonly buttons: Button[];
 
-  constructor(scene: Phaser.Scene, onContinue: () => void, onNew: () => void) {
+  constructor(scene: Phaser.Scene) {
     const { popup } = MENU;
 
     const dim = scene.add.graphics();
@@ -35,23 +39,26 @@ export class ContinueDialog {
     const cx = popup.x + popup.w / 2;
     this.mode = makeLabel(scene, cx, popup.y + 34, '', { size: 22 });
     this.summary = makeLabel(scene, cx, popup.y + 74, '', { size: 14, weight: 600 }).setAlpha(0.85);
-    const note = makeLabel(scene, cx, popup.y + popup.h - 18, 'A new game discards the saved one.', { size: 11, weight: 600 }).setAlpha(0.7);
+    this.note = makeLabel(scene, cx, popup.y + popup.h - 18, '', { size: 11, weight: 600 }).setAlpha(0.7);
 
-    const resume = new Button(scene, { ...MENU.popupContinue, labelSize: 16, onPress: () => this.choose(onContinue) });
+    const resume = new Button(scene, { ...MENU.popupContinue, labelSize: 16, onPress: () => this.choose(() => this.onContinue()) });
     resume.update({ top: 'Continue', on: true });
-    const fresh = new Button(scene, { ...MENU.popupNew, labelSize: 16, onPress: () => this.choose(onNew) });
+    const fresh = new Button(scene, { ...MENU.popupNew, labelSize: 16, onPress: () => this.choose(() => this.onNew()) });
     fresh.update({ top: 'New game' });
     const close = new Button(scene, { ...MENU.popupClose, labelSize: 22, onPress: () => this.hide() });
     close.update({ top: '\u00d7' });
     this.buttons = [resume, fresh, close];
 
-    this.parts.push(dim, outside, inside, card, this.mode, this.summary, note, ...this.buttons);
+    this.parts.push(dim, outside, inside, card, this.mode, this.summary, this.note, ...this.buttons);
     this.hide();
   }
 
-  show(mode: string, summary: string): void {
-    this.mode.setText(mode);
-    this.summary.setText(summary);
+  show(o: { mode: string; summary: string; note: string; onContinue: () => void; onNew: () => void }): void {
+    this.mode.setText(o.mode);
+    this.summary.setText(o.summary);
+    this.note.setText(o.note);
+    this.onContinue = o.onContinue;
+    this.onNew = o.onNew;
     this.parts.forEach((p) => p.setVisible(true));
   }
 

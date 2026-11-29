@@ -14,7 +14,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-const DEFAULTS = { bestScore: 0, streak: 0, lastPlayedDate: '', settings: { muted: false, reducedMotion: false }, tutorialSeen: false };
+const DEFAULTS = { bestScore: 0, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false }, tutorialSeen: false };
 
 let fake: ReturnType<typeof fakeStorage>;
 const use = (initial?: Record<string, string>): void => {
@@ -55,7 +55,7 @@ describe('load', () => {
   });
 
   it('keeps every field of a complete save', () => {
-    const saved = { bestScore: 120, streak: 3, lastPlayedDate: '2026-11-25', settings: { muted: true, reducedMotion: true }, tutorialSeen: true };
+    const saved = { bestScore: 120, streak: 3, longestStreak: 7, lastPlayedDate: '2026-11-25', daily: { date: '2026-11-25', tries: 2, best: { score: 9, words: 1, longest: 3, rows: ['GGG'] } }, settings: { muted: true, reducedMotion: true }, tutorialSeen: true };
     use({ 'word-drop': JSON.stringify(saved) });
     expect(load()).toEqual(saved);
   });
@@ -95,6 +95,39 @@ describe('settings in the saved data', () => {
   });
 });
 
+describe('the Daily fields', () => {
+  const best = { score: 9, words: 1, longest: 3, rows: ['GGG'] };
+
+  it('start with no Daily record and a longest streak of 0', () => {
+    expect(load().daily).toBeNull();
+    expect(load().longestStreak).toBe(0);
+  });
+
+  it('start the longest streak at the current streak for a save from before it was kept', () => {
+    use({ 'word-drop': JSON.stringify({ streak: 4, lastPlayedDate: '2026-11-25' }) });
+    expect(load().longestStreak).toBe(4);
+  });
+
+  it('never let the longest streak be lower than the current one', () => {
+    use({ 'word-drop': JSON.stringify({ streak: 6, longestStreak: 2 }) });
+    expect(load().longestStreak).toBe(6);
+  });
+
+  it('read back a Daily record, with or without a finished result', () => {
+    use({ 'word-drop': JSON.stringify({ daily: { date: '2026-11-25', tries: 1, best } }) });
+    expect(load().daily).toEqual({ date: '2026-11-25', tries: 1, best });
+    use({ 'word-drop': JSON.stringify({ daily: { date: '2026-11-25', tries: 1, best: null } }) });
+    expect(load().daily).toEqual({ date: '2026-11-25', tries: 1, best: null });
+  });
+
+  it('drop a damaged Daily record instead of showing wrong numbers', () => {
+    for (const daily of ['x', 5, { date: 3, tries: 1, best: null }, { date: 'd', tries: -1, best: null }, { date: 'd', tries: 1, best: { score: 'a' } }, { date: 'd', tries: 1 }, { date: 'd', tries: 1, best: { ...best, rows: [1] } }]) {
+      use({ 'word-drop': JSON.stringify({ bestScore: 3, daily }) });
+      expect(load()).toEqual({ ...DEFAULTS, bestScore: 3 });
+    }
+  });
+});
+
 describe('the tutorial-seen flag', () => {
   it('starts false, so a first-time player is offered the tutorial', () => {
     expect(load().tutorialSeen).toBe(false);
@@ -115,13 +148,13 @@ describe('the tutorial-seen flag', () => {
 
 describe('save', () => {
   it('writes under the "word-drop" key as JSON', () => {
-    const data = { ...DEFAULTS, bestScore: 55, streak: 2, lastPlayedDate: '2026-11-26' };
+    const data = { ...DEFAULTS, bestScore: 55, streak: 2, longestStreak: 2, lastPlayedDate: '2026-11-26' };
     save(data);
     expect(JSON.parse(fake.data.get('word-drop') ?? 'null')).toEqual(data);
   });
 
   it('can be read back by load', () => {
-    const data = { ...DEFAULTS, bestScore: -4, streak: 1, lastPlayedDate: '2026-11-26' };
+    const data = { ...DEFAULTS, bestScore: -4, streak: 1, longestStreak: 1, lastPlayedDate: '2026-11-26' };
     save(data);
     expect(load()).toEqual(data);
   });

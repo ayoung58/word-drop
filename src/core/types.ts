@@ -22,9 +22,14 @@ export interface Charges {
   freeze: number;
 }
 
+/** Which game this is. Only a label: the seed alone decides the board and the letters. */
+export type GameMode = 'classic' | 'daily';
+
 /** Plain data only (no classes or functions), so it can be cloned, saved and replayed. */
 export interface GameState {
   seed: number;
+  /** Optional so saves from before the Daily mode stay valid; absent means Classic. */
+  mode?: GameMode;
   rng: { s: number };
   grid: Grid;
   /** 0 = no premium, otherwise 2 or 3. */

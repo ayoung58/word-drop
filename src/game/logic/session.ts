@@ -2,18 +2,21 @@
 // gravity timing, game over, and the saved game in progress. Play.ts forwards input and the clock to a
 // PlaySession and draws what it returns. Rules stay in core: every board change still goes through step().
 import { FALL_INTERVAL_MS } from '../../core/config';
-import { createGame, step } from '../../core/game';
+import { createGame, restartDrop, step } from '../../core/game';
+import { dailySeed } from '../../core/rng';
 import { evaluate } from '../../core/scoring';
 import type { Action, Evaluation, GameState } from '../../core/types';
 import type { Dictionary } from '../../core/words';
 import type { ModeId, SavedGame, Settings, StoredData } from '../../storage';
+import { dailyToday, finishDaily, startDailyTry } from '../../storage/daily';
 import { controlStates } from './controls';
 import type { Command, ControlId, ControlState } from './controls';
 import { describeChange } from './events';
 import type { ChangeEvent } from './events';
 import { shovelPenaltyCaption } from './labels';
-import { restorableGame, toSavedGame } from './saves';
+import { restorableDaily, restorableGame, toSavedGame } from './saves';
 import { changeSetting, settingLabel } from './settings';
+import { shareResult, shareText } from './share';
 
 /** Lets the last landing animation play before the Game Over screen replaces the board. */
 export const GAME_OVER_DELAY_MS = 700;
@@ -36,19 +39,43 @@ export interface Store {
 export interface SessionOptions {
   dict: Dictionary;
   store: Store;
+  /** The seed of a Classic game. Ignored for Daily, whose board comes from the date. */
   seed: number;
-  /** Which saved game slot this game uses. Defaults to Classic. */
+  /** Which game this is, and which saved game slot it uses. Defaults to Classic. */
   mode?: ModeId;
+  /** Daily only: the player's local date ('2026-11-28'). The scene reads the clock, so the session never does. */
+  date?: string;
   /** Continue the saved game for this mode, if there is a usable one. Otherwise (or if false) a new game starts and the saved one is thrown away. */
   resume?: boolean;
   /** Milliseconds between gravity ticks. Defaults to the game's fixed FALL_INTERVAL_MS. */
   fallIntervalMs?: number;
 }
 
-export interface GameOverResult {
-  score: number;
+/** What the Game Over screen adds for a Daily game. */
+export interface DailyOutcome {
+  date: string;
+  /** Tries today, this one included. */
+  tries: number;
+  /** The best score of today (this game's, or an earlier try's). */
   best: number;
   newBest: boolean;
+  /** The streak that counts after this game, and the longest ever. */
+  streak: number;
+  longestStreak: number;
+  /** The text for the Share button: today's best result, not necessarily this game. */
+  shareText: string;
+}
+
+export interface GameOverResult {
+  mode: ModeId;
+  /** This game's score. */
+  score: number;
+  /** Classic: the best score ever. Daily: the best score of today. */
+  best: number;
+  /** This game set a new best (of the same kind as `best`). */
+  newBest: boolean;
+  /** Null for Classic. */
+  daily: DailyOutcome | null;
 }
 
 export type SessionEvent =
@@ -100,7 +127,7 @@ export interface MenuItem {
 }
 
 /** What a second press is needed for. */
-type Confirm = 'restart' | 'finish';
+type Confirm = 'restart' | 'finish' | 'exit';
 
 const NOTHING: Update = { events: [], redraw: 'none' };
 const STILL: Update = { events: [], redraw: 'still' };
@@ -116,6 +143,8 @@ export class PlaySession {
   private readonly store: Store;
   private readonly fallIntervalMs: number;
   private readonly mode: ModeId;
+  /** The local date this game belongs to (Daily only, else ''). A game started before midnight is recorded under that day. */
+  private readonly date: string;
 
   private game: GameState;
   private evaluation: Evaluation;
@@ -133,6 +162,8 @@ export class PlaySession {
   private confirmLeftMs = 0;
   private endingLeftMs = 0;
   private result: GameOverResult | null = null;
+  /** Daily: a try is counted on the first landing, not when the game opens. */
+  private dailyTryCounted = false;
 
   constructor(o: SessionOptions) {
     this.dict = o.dict;
@@ -140,12 +171,18 @@ export class PlaySession {
     this.fallIntervalMs = o.fallIntervalMs ?? FALL_INTERVAL_MS;
     this.mode = o.mode ?? 'classic';
     this.current = o.store.load().settings;
-    const saved = o.resume ? restorableGame(o.store.loadGame(this.mode)) : null;
+    if (this.mode === 'daily' && !o.date) throw new Error('A Daily game needs the date.');
+    this.date = o.date ?? '';
+    const loaded = o.resume ? o.store.loadGame(this.mode) : null;
+    // A Daily game can only be continued on its own day; an older one has expired and counts as no save.
+    const saved = this.mode === 'daily' ? restorableDaily(loaded, this.date) : restorableGame(loaded);
     if (saved) {
-      this.game = saved;
+      // The piece goes back to the top, so a continued game never starts with a piece about to land.
+      this.game = restartDrop(saved);
       this.isWaiting = true;
+      if (this.mode === 'daily' && saved.placed > 0) this.dailyTryCounted = true;
     } else {
-      this.game = createGame(o.seed);
+      this.game = this.mode === 'daily' ? createGame(dailySeed(this.date), 'daily') : createGame(o.seed);
       // A new game replaces whatever was saved, so it can no longer be continued.
       o.store.clearGame(this.mode);
     }
@@ -176,6 +213,10 @@ export class PlaySession {
   /** Finish has been pressed once and waits for the second press. */
   get finishArmed(): boolean {
     return this.confirming === 'finish';
+  }
+  /** Exit to menu has been pressed once and waits for the second press (Daily, once a piece has landed). */
+  get exitArmed(): boolean {
+    return this.confirming === 'exit';
   }
   /** The board is being filled in because the player ended the game early. */
   get finishing(): boolean {
@@ -282,6 +323,12 @@ export class PlaySession {
       this.store.clearGame(this.mode);
       return { events: [{ type: 'restart' }], redraw: 'none' };
     }
+    // In Daily, once a piece has landed, restarting starts a fresh attempt and uses another try when they place again.
+    if (this.mode === 'daily' && this.game.placed > 0) return this.arm('restart');
+    if (this.mode === 'daily' && this.game.placed === 0) {
+      this.store.clearGame(this.mode);
+      return { events: [{ type: 'restart' }], redraw: 'none' };
+    }
     return this.arm('restart');
   }
 
@@ -310,9 +357,10 @@ export class PlaySession {
   /** The seven buttons of the pause menu and what they say right now. */
   menuItems(): MenuItem[] {
     const finishArmed = this.finishArmed;
+    const exitArmed = this.exitArmed;
     return [
       { id: 'resume', label: 'Resume', armed: false },
-      { id: 'exit', label: 'Exit to menu', armed: false },
+      { id: 'exit', label: exitArmed ? 'Tap again' : 'Exit to menu', armed: exitArmed },
       { id: 'finish', label: finishArmed ? 'Tap again' : 'End game', armed: finishArmed },
       { id: 'instructions', label: 'How to play', armed: false },
       { id: 'tutorial', label: 'Tutorial', armed: false },
@@ -328,7 +376,7 @@ export class PlaySession {
       case 'resume':
         return this.togglePause();
       case 'exit':
-        return this.leaveSaved('exitToMenu');
+        return this.requestExit();
       case 'tutorial':
         return this.leaveSaved('startTutorial');
       case 'finish':
@@ -359,7 +407,10 @@ export class PlaySession {
 
   /** The short message in the header. The most urgent one wins. */
   status(): string {
-    if (this.confirming) return 'TAP AGAIN';
+    if (this.confirming) {
+      if (this.mode === 'daily' && this.game.placed > 0 && (this.confirming === 'restart' || this.confirming === 'exit')) return 'USES A TRY';
+      return 'TAP AGAIN';
+    }
     if (this.isFinishing) return 'FINISHING';
     if (this.isShovelArmed) return 'TAP A TILE';
     if (this.isPaused) return 'PAUSED';
@@ -378,6 +429,24 @@ export class PlaySession {
     this.confirming = what;
     this.confirmLeftMs = RESTART_CONFIRM_MS;
     return STILL;
+  }
+
+  private requestExit(): Update {
+    if (this.mode === 'daily' && this.game.placed > 0) {
+      if (this.confirming === 'exit') {
+        this.confirming = null;
+        return this.leaveSaved('exitToMenu');
+      }
+      return this.arm('exit');
+    }
+    return this.leaveSaved('exitToMenu');
+  }
+
+  /** Daily only: the first landed piece starts the try the menu shows. */
+  private countDailyTryIfNeeded(events: readonly SessionEvent[]): void {
+    if (this.mode !== 'daily' || this.dailyTryCounted || !events.some((e) => e.type === 'landed')) return;
+    this.dailyTryCounted = true;
+    this.store.save(startDailyTry(this.store.load(), this.date));
   }
 
   private requestFinish(): Update {
@@ -429,6 +498,7 @@ export class PlaySession {
     this.game = step(before, action);
     this.evaluation = evaluate(this.game, this.dict);
     const events: SessionEvent[] = describeChange(before, this.game, action, previousWords, this.evaluation.words);
+    this.countDailyTryIfNeeded(events);
 
     // A landing gives the next piece a full interval before its first step; switching restarts the drop from the top.
     if (events.some((e) => e.type === 'landed' || e.type === 'switched')) this.sinceTick = 0;
@@ -447,12 +517,39 @@ export class PlaySession {
     this.isEnding = true;
     this.isFinishing = false;
     this.endingLeftMs = this.current.reducedMotion ? GAME_OVER_DELAY_REDUCED_MS : GAME_OVER_DELAY_MS;
+    this.store.clearGame(this.mode);
+    this.result = this.mode === 'daily' ? this.concludeDaily() : this.concludeClassic();
+    return [{ type: 'gameOver' }];
+  }
+
+  private concludeClassic(): GameOverResult {
     const score = this.evaluation.score;
     const stored = this.store.load();
     const newBest = score > stored.bestScore;
     if (newBest) this.store.save({ ...stored, bestScore: score });
-    this.store.clearGame(this.mode);
-    this.result = { score, best: Math.max(score, stored.bestScore), newBest };
-    return [{ type: 'gameOver' }];
+    return { mode: 'classic', score, best: Math.max(score, stored.bestScore), newBest, daily: null };
+  }
+
+  /** A finished Daily counts for the streak and keeps the day's best result. It never touches the Classic best. */
+  private concludeDaily(): GameOverResult {
+    const score = this.evaluation.score;
+    const mine = shareResult(this.game, this.evaluation);
+    const { data, newBest } = finishDaily(this.store.load(), this.date, mine);
+    this.store.save(data);
+    const today = dailyToday(data, this.date);
+    // finishDaily has just stored a result, so `today.best` is set; the fallback only keeps the types honest.
+    const kept = today.best ?? mine;
+    // finishDaily has just counted this day, so the stored streak is the live one (even for a game that crossed midnight).
+    const streak = data.streak;
+    const outcome: DailyOutcome = {
+      date: this.date,
+      tries: today.tries,
+      best: kept.score,
+      newBest,
+      streak,
+      longestStreak: data.longestStreak,
+      shareText: shareText(this.date, kept, today.tries, { streak, longestStreak: data.longestStreak }),
+    };
+    return { mode: 'daily', score, best: kept.score, newBest, daily: outcome };
   }
 }

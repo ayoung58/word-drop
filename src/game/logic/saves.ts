@@ -1,6 +1,7 @@
 // Which saved games can be continued. A save is plain JSON from the player's own storage, so it is checked
 // before use: a game from an older version, or damaged data, must be dropped, never crash the game or play wrongly.
 import { BOARD_H, BOARD_W, STATE_VERSION } from '../../core/config';
+import { dailySeed } from '../../core/rng';
 import type { GameState } from '../../core/types';
 import type { SavedGame } from '../../storage';
 
@@ -45,4 +46,13 @@ function isCurrentState(v: unknown): v is GameState {
 export function restorableGame(saved: SavedGame | null): GameState | null {
   if (!saved || saved.version !== STATE_VERSION) return null;
   return isCurrentState(saved.state) ? saved.state : null;
+}
+
+/**
+ * A Daily game can only be continued on the day it was started: it is today's board, and after midnight there is a new one.
+ * An older one is treated as no save at all (it simply expires; it never counted for the streak, as it was not finished).
+ */
+export function restorableDaily(saved: SavedGame | null, today: string): GameState | null {
+  const state = restorableGame(saved);
+  return state && state.mode === 'daily' && state.seed === dailySeed(today) ? state : null;
 }

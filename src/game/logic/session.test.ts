@@ -463,7 +463,7 @@ describe('game over', () => {
 
     expect(s.frame(GAME_OVER_DELAY_MS - 1).events).toEqual([]);
     const shown = s.frame(1);
-    expect(shown.events).toEqual([{ type: 'showGameOver', score: s.evaluated.score, best: s.evaluated.score, newBest: true }]);
+    expect(shown.events).toEqual([{ type: 'showGameOver', mode: 'classic', score: s.evaluated.score, best: s.evaluated.score, newBest: true, daily: null }]);
     expect(s.frame(10_000).events).toEqual([]); // only once
   });
 

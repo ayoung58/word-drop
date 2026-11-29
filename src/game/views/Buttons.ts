@@ -18,6 +18,8 @@ export interface ButtonOptions {
   icon?: IconName;
   /** Text size when the button has a single line of text. Defaults to 12. */
   labelSize?: number;
+  /** Text size of the second line (ottom). Defaults to 21, the size of the piece letters; menus use a small note. */
+  bottomSize?: number;
   /** Hold the button to fire onPress again: first after `delay` ms, then every `interval` ms. */
   repeat?: { delay: number; interval: number };
   /**
@@ -59,7 +61,7 @@ export class Button {
     this.o = o;
     this.face = scene.add.graphics();
     this.topText = makeLabel(scene, 0, 0, '', { size: o.labelSize ?? 12, weight: 600 });
-    this.bottomText = makeLabel(scene, 0, 0, '', { size: 21 });
+    this.bottomText = makeLabel(scene, 0, 0, '', { size: o.bottomSize ?? 21, weight: o.bottomSize ? 600 : undefined });
     for (let i = 0; i < MAX_POOL_LETTERS; i++) {
       this.poolLetters.push(makeLabel(scene, 0, 0, '', { size: 21 }).setOrigin(0, 0.5));
       this.poolSubs.push(makeLabel(scene, 0, 0, '', { size: POINTS_SIZE.button, weight: 600 }).setOrigin(0, 0.5).setAlpha(0.75));

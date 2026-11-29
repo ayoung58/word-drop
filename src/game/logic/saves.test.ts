@@ -3,7 +3,8 @@ import { BOARD_H, BOARD_W, STATE_VERSION } from '../../core/config';
 import { createGame, step } from '../../core/game';
 import type { GameState } from '../../core/types';
 import type { SavedGame } from '../../storage';
-import { restorableGame, toSavedGame } from './saves';
+import { dailySeed } from '../../core/rng';
+import { restorableDaily, restorableGame, toSavedGame } from './saves';
 
 const played = (): GameState => {
   let s = createGame(11);
@@ -107,5 +108,31 @@ describe('restorableGame', () => {
   it('is null for anything that is not a game at all', () => {
     expect(restorableGame({ version: STATE_VERSION, score: 0, state: {} as GameState })).toBeNull();
     expect(restorableGame({ version: STATE_VERSION, score: 0, state: [] as unknown as GameState })).toBeNull();
+  });
+});
+
+describe('restorableDaily', () => {
+  const dailyGame = (date: string): GameState => {
+    let s = createGame(dailySeed(date), 'daily');
+    for (let i = 0; i < 25; i++) s = step(s, { type: 'drop' });
+    return s;
+  };
+
+  it('gives back a Daily game saved today', () => {
+    const s = dailyGame('2026-11-28');
+    expect(restorableDaily(saved(s), '2026-11-28')).toEqual(s);
+  });
+
+  it('lets a Daily game expire the next day: its board belongs to the day before', () => {
+    expect(restorableDaily(saved(dailyGame('2026-11-27')), '2026-11-28')).toBeNull();
+  });
+
+  it('does not accept a Classic game in the Daily slot, even if it has the right seed', () => {
+    expect(restorableDaily(saved(createGame(dailySeed('2026-11-28'))), '2026-11-28')).toBeNull();
+  });
+
+  it('is null for no save and for a save that cannot be played', () => {
+    expect(restorableDaily(null, '2026-11-28')).toBeNull();
+    expect(restorableDaily({ ...saved(dailyGame('2026-11-28')), version: STATE_VERSION + 1 }, '2026-11-28')).toBeNull();
   });
 });

@@ -2,10 +2,10 @@ import { BOARD_W, FREEZE_TICKS, PEEK_DROPS, SHOVEL_COST, START_CHARGES } from '.
 import { cellAt, collapseColumn, createGrid, createPremium, inBounds, isFree, nearestFreeColumn, nextEmptyCell, setCell, spawnColumn } from './board';
 import { refillQueues, setPieceKind } from './pieces';
 import { createRng } from './rng';
-import type { Action, GameState, Piece, SwitchTarget } from './types';
+import type { Action, GameMode, GameState, Piece, SwitchTarget } from './types';
 
 /** Creates a new game. The same seed always gives the same premium squares and the same letters. */
-export function createGame(seed: number): GameState {
+export function createGame(seed: number, mode: GameMode = 'classic'): GameState {
   const rng = createRng(seed);
   const s: GameState = {
     seed,
@@ -23,6 +23,8 @@ export function createGame(seed: number): GameState {
     freezeTicksLeft: 0,
     over: false,
   };
+  // Only Daily is marked, so a Classic state is exactly what it was before modes existed (the replay fingerprints rely on it).
+  if (mode !== 'classic') s.mode = mode;
   refillQueues(s);
   spawn(s);
   return s;
@@ -74,6 +76,18 @@ export function step(state: GameState, action: Action): GameState {
       fillNext(s);
       break;
   }
+  return s;
+}
+
+/**
+ * The falling piece goes back to the top of its column, as when the player switches type. Used when a saved
+ * game is continued, so the player never resumes with a piece about to land. The column is still free at row 0:
+ * the piece fell through those cells, and tiles only ever move down.
+ */
+export function restartDrop(state: GameState): GameState {
+  if (!state.piece) return state;
+  const s = structuredClone(state);
+  if (s.piece) s.piece.row = 0;
   return s;
 }
 

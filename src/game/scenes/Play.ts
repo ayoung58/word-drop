@@ -4,6 +4,7 @@ import type { Dictionary } from '../../core/words';
 import * as storage from '../../storage';
 import type { ModeId } from '../../storage';
 import { CAPTURED_KEYS, KEY_BINDINGS } from '../logic/controls';
+import { localDate } from '../logic/dates';
 import type { Command } from '../logic/controls';
 import { PlaySession } from '../logic/session';
 import type { MenuItemId, SessionEvent, Update } from '../logic/session';
@@ -42,7 +43,7 @@ export class Play extends Phaser.Scene {
   create(data: PlayData): void {
     // The scene object is reused on restart, so everything starts fresh here.
     this.mode = data.mode ?? 'classic';
-    this.session = new PlaySession({ dict: this.registry.get('dict') as Dictionary, store: storage, seed: newSeed(), mode: this.mode, resume: data.resume });
+    this.session = new PlaySession({ dict: this.registry.get('dict') as Dictionary, store: storage, seed: newSeed(), mode: this.mode, date: localDate(new Date()), resume: data.resume });
 
     this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)));
     this.hud = new Hud(this, (command) => this.press(command));
@@ -94,7 +95,7 @@ export class Play extends Phaser.Scene {
         audio.play('gameOver');
         break;
       case 'showGameOver':
-        this.scene.start('GameOver', { score: event.score, best: event.best, newBest: event.newBest });
+        this.scene.start('GameOver', { mode: event.mode, score: event.score, best: event.best, newBest: event.newBest, daily: event.daily });
         break;
       case 'restart':
         this.scene.restart({ mode: this.mode });
