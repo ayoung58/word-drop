@@ -2,21 +2,72 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- ── Icons & install ─────────────────────────────────────────── -->
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.json" />
+
+    <!-- ── Viewport & theme ────────────────────────────────────────── -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0E1320" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Word Drop" />
+
+    <!-- ── Page identity ───────────────────────────────────────────── -->
     <title>Word Drop</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet" />
+    <meta name="description" content="A falling-letter word puzzle. Place vowels, consonants and filler blocks on a grid. Close off words to score, and plan ahead to avoid penalties." />
+
+    <!-- Open Graph (Facebook, LinkedIn, Discord, iMessage …) -->
+    <meta property="og:type"        content="website" />
+    <meta property="og:title"       content="Word Drop" />
+    <meta property="og:description" content="A falling-letter word puzzle. Close off words to score." />
+    <!-- TODO: replace with an absolute URL once you have a domain, e.g.
+         https://word-drop.pages.dev/og-image.svg -->
+    <meta property="og:image"       content="./og-image.svg" />
+
+    <!-- Twitter / X card -->
+    <meta name="twitter:card"        content="summary_large_image" />
+    <meta name="twitter:title"       content="Word Drop" />
+    <meta name="twitter:description" content="A falling-letter word puzzle. Close off words to score." />
+    <meta name="twitter:image"       content="./og-image.svg" />
+
+    <!-- ── Fonts (self-hosted, no external request) ────────────────── -->
+    <!-- Chakra Petch 600 and 700 are served from public/fonts/.        -->
+    <!-- Run  node scripts/download-fonts.mjs  once to populate them.  -->
+    <link rel="stylesheet" href="./fonts/chakra-petch.css" />
+
     <style>
       /* Layout only. Colors come from src/ui/theme.ts. */
       html, body { margin: 0; height: 100%; overflow: hidden; }
-      body { touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+      body {
+        background: #0E1320; /* matches PALETTE.bg; prevents a white flash on load */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        overscroll-behavior: none;
+        -webkit-tap-highlight-color: transparent;
+      }
       #app { width: 100%; height: 100%; }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
+
+    <!-- ── Service worker registration ────────────────────────────── -->
+    <!-- Registers sw.js so the game works offline and can be installed -->
+    <!-- from the browser address bar.                                  -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker
+            .register('./sw.js')
+            .catch((err) => console.warn('[Word Drop] SW registration failed:', err));
+        });
+      }
+    </script>
   </body>
 </html>

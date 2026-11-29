@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- Background -->
+  <rect width="1200" height="630" fill="#0E1320"/>
+
+  <!-- Decorative grid tiles — suggest a crossword in progress -->
+  <!-- Row 1: scored (green) tiles spelling WORD -->
+  <g fill="#1C6B58" stroke="#34E0B4" stroke-width="2">
+    <rect x="284" y="192" width="52" height="52" rx="5"/>
+    <rect x="348" y="192" width="52" height="52" rx="5"/>
+    <rect x="412" y="192" width="52" height="52" rx="5"/>
+    <rect x="476" y="192" width="52" height="52" rx="5"/>
+  </g>
+  <!-- Row 2: scored (green) tiles spelling DROP -->
+  <g fill="#1C6B58" stroke="#34E0B4" stroke-width="2">
+    <rect x="284" y="256" width="52" height="52" rx="5"/>
+    <rect x="348" y="256" width="52" height="52" rx="5"/>
+    <rect x="412" y="256" width="52" height="52" rx="5"/>
+    <rect x="476" y="256" width="52" height="52" rx="5"/>
+  </g>
+  <!-- Filler blocks flanking the words -->
+  <g fill="#04060B">
+    <rect x="220" y="192" width="52" height="52" rx="5"/>
+    <rect x="220" y="256" width="52" height="52" rx="5"/>
+    <rect x="540" y="192" width="52" height="52" rx="5"/>
+    <rect x="540" y="256" width="52" height="52" rx="5"/>
+  </g>
+
+  <!-- Letter labels on the tiles -->
+  <g font-family="'Chakra Petch', monospace" font-weight="700" font-size="28" fill="#E9EEF8" text-anchor="middle" dominant-baseline="central">
+    <text x="310" y="218">W</text>
+    <text x="374" y="218">O</text>
+    <text x="438" y="218">R</text>
+    <text x="502" y="218">D</text>
+    <text x="310" y="282">D</text>
+    <text x="374" y="282">R</text>
+    <text x="438" y="282">O</text>
+    <text x="502" y="282">P</text>
+  </g>
+
+  <!-- Right side: a falling piece (accent glow) -->
+  <rect x="668" y="192" width="52" height="52" rx="5" fill="#134A50" stroke="#2EE6D6" stroke-width="2"/>
+  <text x="694" y="218" font-family="'Chakra Petch', monospace" font-weight="700" font-size="28" fill="#2EE6D6" text-anchor="middle" dominant-baseline="central">E</text>
+
+  <!-- Empty cells below the right side -->
+  <g fill="#151C2B">
+    <rect x="668" y="256" width="52" height="52" rx="5"/>
+    <rect x="668" y="320" width="52" height="52" rx="5"/>
+    <rect x="668" y="384" width="52" height="52" rx="5"/>
+  </g>
+
+  <!-- Point value in corner of W tile -->
+  <text x="554" y="204" font-family="monospace" font-size="12" fill="#E9EEF8" opacity="0.5">4</text>
+
+  <!-- Title text -->
+  <text x="600" y="490" font-family="'Chakra Petch', 'Courier New', monospace" font-weight="700" font-size="72" fill="#2EE6D6" text-anchor="middle" letter-spacing="4">WORD DROP</text>
+
+  <!-- Tagline -->
+  <text x="600" y="545" font-family="'Chakra Petch', sans-serif" font-weight="600" font-size="22" fill="#E9EEF8" opacity="0.55" text-anchor="middle" letter-spacing="2">A FALLING-LETTER WORD PUZZLE</text>
+</svg>

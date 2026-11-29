@@ -1,6 +1,6 @@
 # Word Drop: Project Status and Roadmap
 
-*Written 23 November 2026, after the "prototype V1" commit. Updated 25 November 2026 after the M0 code work, after the first ten playtest games (M1 feedback, section 2.8), and again after M2 (the screen logic moved out of Phaser, section 2.3). This is the engineering status and plan. The game design itself lives in `docs/GDD.md` (the GDD). The project rules live in `.cursor/rules/word-drop.mdc`. Credits and licences are in `CREDITS.md`.*
+*Written 23 November 2026, after the "prototype V1" commit. Updated 25 November 2026 after the M0 code work, after the first ten playtest games (M1 feedback, section 2.8), and again after M2 (the screen logic moved out of Phaser, section 2.3). This is the engineering status and plan. The game design itself lives in `docs/GDD.md` (the GDD). How the code is structured lives in `docs/CODE_STRUCTURE.md`. The project rules live in `.cursor/rules/word-drop.mdc`. Credits and licences are in `CREDITS.md`.*
 
 *Update this file at the end of each milestone: tick things off, move finished items into section 2, and add new findings to section 4.*
 
@@ -43,57 +43,19 @@
 
 ### 2.1 Architecture (follows the rules file)
 
-```
-src/core      Pure rules. No Phaser, no browser. Deterministic (seeded rng).
-src/game      Phaser scenes and views. Draws state, sends actions to core.
-src/ui        theme.ts: every color, size, radius, font and layout number.
-src/audio     Synthesized sound effects (Web Audio), no audio files.
-src/storage   Saved data (localStorage today, swappable).
-src/main.ts   Entry point: starts the Phaser game.
-```
+How the code is put together, and where to look, is in [CODE_STRUCTURE.md](CODE_STRUCTURE.md). That is the map. This file is what is built and what is next.
 
-The data flow is one loop: a player action (touch, key) or a gravity tick goes into `step(state, action)` in core, which returns the new state. A `PlaySession` (`src/game/logic/session.ts`, no Phaser) owns that loop: it calls `step`, compares the old and new state (`events.ts`) and hands `Play.ts` a list of events (animations and sounds) plus how much to redraw. The scene and views only draw what the session says.
+The layer rules in `.cursor/rules/word-drop.mdc` are unchanged, and `src/architecture.test.ts` still fails `npm test` when one is broken.
 
 ### 2.2 Core (`src/core`)
 
-| File | What it does |
-| --- | --- |
-| `config.ts` | Board size 8x10, `MIN_WORD_LENGTH` (3), costs (filler 0, shovel 5), peek and freeze lengths, starting charges (2 each), `FALL_INTERVAL_MS` (700, fixed), and the Scrabble `TILE_SET` (points and copies per letter) with the vowel and consonant bags and `LETTER_VALUES` derived from it. `letterValue(letter)` looks up points. |
-| `types.ts` | `GameState`, `Piece`, `Cell`, `Action`, `WordHit`, `BadRun`, `Evaluation`. State is plain data (cloneable, savable, replayable). |
-| `rng.ts` | Seeded random generator, `hashSeed`, `dailySeed(date)`. |
-| `words.ts` | `createDictionary` (case-insensitive, length filter that defaults to `MIN_WORD_LENGTH`, `?` wildcard lookup), `parseWordList`. |
-| `board.ts` | Grid, premium squares (five x2, three x3), column collapse for the shovel, spawn column, bounds helpers. |
-| `pieces.ts` | Letter queues, one-way type switching, button previews (current and next letter), remembering the last type chosen (vowel, consonant or filler). |
-| `scoring.ts` | `evaluate`: finds whole-run words across and down, marks them closed or open, applies premium multipliers, finds bad runs (two or more letters that are not a word) and subtracts their letters, subtracts filler and shovel costs. Takes an optional `minLength`. |
-| `game.ts` | `createGame(seed)`, `step(state, action)`: moving, falling, locking, switching, wildcard, peek, freeze, shovel, game over. Never mutates its input. |
-| `index.ts` | Re-exports everything. |
+What each core file is for, and how a call moves through `step` and `evaluate`, is in [CODE_STRUCTURE.md](CODE_STRUCTURE.md). How to call the rules is in `src/core/README.md`.
 
 Game rules implemented in core match the rules file: closed-word scoring in both directions, premium multipliers multiplied together, one-way switching that resets after landing, wildcard refund, shovel collapse, game ends when no piece can enter.
 
 ### 2.3 Screen (`src/game`, `src/ui`)
 
-| File | What it does |
-| --- | --- |
-| `main.ts` | Creates the Phaser game: 360x640, scale to fit, three simultaneous touch points. |
-| `scenes/Boot.ts` | Loads the word list (if present), builds the dictionary, waits for the web font, starts Play. |
-| `scenes/Play.ts` | The play screen, now thin (about 100 lines, no decisions). Forwards keys, button presses, board taps and the frame clock to the `PlaySession`, plays the events it returns (animations, sounds, changing scene) and redraws the board, buttons and header from it. |
-| `scenes/GameOver.ts` | Final score, best score or "NEW BEST", Play again button. |
-| `scenes/Menu.ts` | Title drawn as tiles (WORD scored green, sharing the D with DROP), best score, streak, Classic (with the Continue / New game popup when a game is saved), Daily (greyed out, "Coming soon"), How to play and a settings icon. Boot now starts here. The popup is created last so it draws and takes touches above the buttons. |
-| `scenes/Instructions.ts`, `scenes/Settings.ts` | Instructions: seven text pages with example boards, opened as an overlay from the menu, settings or pause menu. Settings: sound, motion, How to play. |
-| `views/PauseMenu.ts`, `views/ContinueDialog.ts`, `views/ExampleBoardView.ts` | The pause mini menu (replaces the three button rows, so the board stays visible), the Continue popup, and small example boards for the instructions. They draw only. |
-| `logic/tutorial.ts`, `logic/tutorialLessons.ts`, `scenes/Tutorial.ts`, `views/LessonCard.ts`, `views/FocusRing.ts`, `views/feedback.ts` | The tutorial. `tutorialLessons.ts` is plain data (the lessons); `tutorial.ts` is `TutorialSession`, which plays them on a real board through core. The scene and the two views only draw; `feedback.ts` plays board animations and sounds and is shared with `Play.ts`. See "M4.2 design notes". |
-| `logic/menu.ts`, `logic/instructions.ts`, `logic/settings.ts`, `logic/saves.ts` | What the menu shows, the instruction pages (examples are scored by the real `evaluate`, so they cannot go out of date), setting labels and changes, and turning a state into a saved game and back (with validation). All tested. |
-| `views/BoardView.ts` | 80 cell tiles plus the falling piece. Green for scored words, yellow for valid open words. Landing squash, word pulse, shovel pop, piece glide. |
-| `views/TileView.ts` | One tile: empty, premium, letter (with its points in the corner, and a red border when it is in a bad run), filler, falling piece (accent border and glow). |
-| `views/Buttons.ts` | `Button` (reacts on touch-down, pressed look, hold-to-repeat, dims when unavailable, can show letters with subscript points) and `ControlPanel`, which builds the ten buttons in three rows from `theme.ts` and draws the states that `controlStates` returns. A press is passed on as a command. |
-| `views/HUD.ts` | Score with count-up animation, status text, pause and restart buttons. Draws a `HudModel` from the session; it decides nothing. |
-| `views/text.ts` | Shared text helper (font, high-density rendering). |
-| `logic/session.ts` | `PlaySession`: the play screen's brain. Holds the state, evaluation, `paused`, `shovelArmed`, `restartArmed`, `ending` and the gravity timer. `frame(deltaMs)`, `act`, `togglePause`, `toggleShovel`, `tapCell`, `restart` and `press(command)` each return an `Update` (events to play, and a `none`, `still` or `animated` redraw). Also gives the button states, the header model and the status text, and saves the best score at game over. Takes the dictionary, a store and a seed. Tested in `session.test.ts`. |
-| `logic/events.ts` | `describeChange(before, after, action, previousWords, words)`: the list of things that just happened (landed, word scored with its pulse size, one chime sized by the longest new word, shoveled, switched, powerup). Empty for an invalid action. Tested in `events.test.ts`. |
-| `logic/controls.ts` | What each of the ten buttons shows and whether it is selected or disabled (`controlStates`), plus what each button and key does (`BUTTON_COMMANDS`, `KEY_BINDINGS`). Tested in `controls.test.ts`. |
-| `logic/labels.ts` | Plain functions (no Phaser) for what the screen shows: pool button letters with points, powerup captions, filler caption, which letters are scored, open or in a bad run. Tested in `labels.test.ts`. |
-| `dictionary.ts` | Turns the word list text into a core dictionary; warns in the console if it is missing. |
-| `ui/theme.ts` | Palette B "Night Grid" from `NightGrid.dc.html`, layout numbers (including the button rows and header buttons, via `rowRects`), helpers `cellCenter` and `cellAtPoint`. Layout is tested in `theme.test.ts`. |
+Which file draws or decides each part of the screen is in [CODE_STRUCTURE.md](CODE_STRUCTURE.md). The controls and the session behaviours below are product behaviour, locked in by tests.
 
 **Controls**
 
@@ -222,12 +184,12 @@ Done in M0 (kept here as a record): `public/words/enable.txt` added, `docs/GDD.m
 | --- | --- | --- |
 | ~~`eowl.txt` and `freq-word.txt` shipped in the build~~ | Done | Moved to `data/wordlists/` (outside `public/`), so the build no longer carries them. Rule of thumb: everything in `public/` is shipped to players. `CREDITS.md` explains the EOWL licence condition if it is ever used. |
 | `eowl.txt` has 219 garbled accented lines | Low | It is an upstream problem. Recorded in `wordlists.test.ts`. Only matters if EOWL is ever used. |
-| Real favicon and app icons | Medium | The favicon is a placeholder (a W tile). Real icons come in M6 and M7. |
+| Real favicon and app icons | Low | Placeholder W-tile PNG icons generated for M5 (Night Grid palette, `scripts/gen-icons.mjs`). Replace with a polished logo in M6. |
 | `src/game/scenes/Menu.ts` | Medium | Empty placeholder. Built in M4. |
 | Android workflow in `.github/workflows/` | Later | M7. |
 | `public/sounds/`, `public/fonts/` | Low | Not needed yet (sound is synthesized). Fonts need self-hosting in M6. |
 | `capacitor.config.ts` | Later | M7. |
-| `CREDITS.md`: fonts, icon, any assets | Medium | Word lists are credited. Chakra Petch is listed as "to be completed"; finish when fonts are self-hosted (M6). |
+| `CREDITS.md`: fonts, icon, any assets | Done | Word lists credited. Chakra Petch credited (SIL OFL 1.1, self-hosted). Updated in M5. |
 | Project licence (`LICENSE`) | Medium | None chosen. Needed before the code is public. See section 7. |
 
 ### 4.2 Rule conflicts and decisions already made but not applied
@@ -247,7 +209,7 @@ None open. Both items below were resolved in M0:
 | Empty bars on tall phones | Medium | The S23 screen is taller than 16:9, and "scale to fit" leaves empty bands above and below the game. Options: leave it, or make the canvas height adapt and spread the layout. |
 | Word list size and speed | Medium | ENABLE is 173,528 words (1.7 MB download), about 80,600 after filtering to 3 to 8 letters. Loading and parsing on a phone should be fast, but measure it. Consider pre-filtering the file to 3 to 8 letters at build time. Also, wildcard lookups scan every word of that length on each step. Likely fine, but add a performance test (section 5) and an index if it is slow. |
 | Dictionary max length 8 while columns are 10 tall | Low | A vertical run of 9 or 10 valid letters cannot exist in the list, so it never scores. This is probably fine, but it should be a conscious decision. |
-| Google Fonts loaded from the internet | Medium | Fails offline and inside a future Android app. Self-host the two Chakra Petch weights (licence is open) in M6. |
+| ~~Google Fonts loaded from the internet~~ | Done | Self-hosted in M5. `public/fonts/` has the two WOFF2 weights and the CSS; `index.html` no longer contacts Google. |
 | Bundle size | Low | The built JavaScript is about 1.4 MB (Phaser). Fine for now. Revisit before the itch.io and portal releases. |
 | Shovel when you are below 5 points | Low | Currently always allowed (score can go negative). This is an open GDD question. |
 | Core README is slightly stale | Low | First lines talk about unzipping files. Trim when writing the project README. |
@@ -494,12 +456,33 @@ Decisions you made: interactive mini-boards with a few lessons each; forced cont
   - Decide what time zone defines "today" (the player's local date is the simplest).
 - **Done when:** Daily gives the same pieces and premium squares on two different devices on the same date, and the streak survives a page reload.
 
-### M5: Polish and onboarding (GDD Week 3)
+### M5: Web release (GDD Week 3)
+
+**Goal:** a public link, installable from the browser.
+
+**Status: code done (28 November 2026).** 679 tests pass, `npm run build` passes. Waiting on your deployment steps (see below).
+
+- **Code (all done)**
+  - [x] `public/manifest.json`: name, short_name, description, start_url, display `standalone`, portrait orientation, background/theme colour (#0E1320), 192 and 512 PNG icons.
+  - [x] `public/icons/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`: Night Grid W-tile icons generated by `scripts/gen-icons.mjs` (pure Node, no extra dependency).
+  - [x] `public/sw.js`: service worker. Navigation requests (the HTML page) are network-first so the player gets updates on the next online visit. Everything else (hashed JS, fonts, word list) is cache-first with dynamic caching, so the game works offline after one visit. Old caches are cleaned on activate. Bump `CACHE_VERSION` in `sw.js` after every deploy.
+  - [x] Chakra Petch self-hosted in `public/fonts/` (600 and 700 weights, `chakra-petch.css`). Downloaded by `scripts/download-fonts.mjs` (pure Node, no extra dependency). The Google Fonts CDN links are removed from `index.html`.
+  - [x] `public/og-image.svg`: 1200 × 630 social preview image (Night Grid themed, shows the game title and a scored word grid).
+  - [x] `index.html` updated: manifest link, apple-touch-icon, theme-color meta, description, Open Graph tags (og:title, og:description, og:image), Twitter card, iOS web-app meta tags, self-hosted font stylesheet, SW registration script, `background: #0E1320` body style to prevent white flash on load.
+  - [ ] Code-split the Phaser bundle: the built JS is 1.4 MB (380 KB gzipped). Revisit in M6 if load time is a problem on the phone.
+- **You** (steps below)
+  - Pick a host and deploy.
+  - Create the itch.io page.
+  - Name, trademark and app store search (GDD section 11).
+  - Prepare short clips and Reddit posts (GDD section 14).
+- **Done when:** a friend can open the link on an iPhone, add it to their home screen, and play offline.
+
+### M6: Polish and onboarding (GDD Week 3 to 4)
 
 **Goal:** it looks and sounds finished.
 
 - **Code**
-  - Light theme: a second palette in `theme.ts` and a switch, saved in storage (derive it from the same identity; see GDD section 10).
+  - Light theme: a second palette in `theme.ts` and a switch, saved in storage (derive it from the same identity; see GDD section 10). 
   - Remaining feel items from the GDD: multiplier flash, bigger celebration for long words, and a game-over sting check. (Tile point values in the corner are done, see M1.)
   - Accessibility pass: contrast of the green and yellow states (they are also shown by color only, so consider a second cue such as a border or marker).
   
@@ -508,22 +491,6 @@ Decisions you made: interactive mini-boards with a few lessons each; forced cont
   - Optional: commission a logo, app icon and screenshot template (the GDD suggests this is the best use of money).
   - Optional: a sound pack, if the synthesized sounds are not good enough.
 - **Done when:** a stranger can start playing without being told the rules.
-
-### M6: Web release (GDD Week 3 to 4)
-
-**Goal:** a public link, installable from the browser.
-
-- **Code**
-  - Web app manifest, icons, and a small service worker so the game works offline and can be added to the home screen. A plugin like `vite-plugin-pwa` would be a new dependency, so I would ask first; a hand-written manifest and worker need none.
-  - Self-host the Chakra Petch fonts under `public/fonts` and remove the Google link.
-  - Page title, description and social preview image.
-  - Optional: code-split the Phaser bundle if load time is a problem.
-- **You**
-  - Pick a host (Cloudflare Pages, Netlify, Vercel or GitHub Pages), connect the repo, build command `npm run build`, output folder `dist`. Every push then updates the link.
-  - Create the itch.io page: upload the `dist` folder as a zip (HTML5 game), add screenshots, tags and a devlog.
-  - Name, trademark and app store search before you commit publicly (GDD section 11).
-  - Prepare short clips and the Reddit posts (GDD section 14), and one specific question to ask players.
-- **Done when:** a friend can open the link on an iPhone, add it to their home screen, and play offline.
 
 ### M7: Android (start the Play clock early)
 
@@ -551,7 +518,7 @@ Case 2: same scenario, but only -4, since it just totals the score of all red le
 - **Leaderboards:** start with the Daily board. Needs a small backend (Supabase or Firebase).
 - **Different board sizes** can select from the menu.
 - **Score verification:** the player submits the seed and the action list, and a server function replays it through `step`. The replay tests from section 5.3 are the foundation for this.
-- **Async duel**, then only if people keep playing: live race and attack mode.
+- **Async duel**, then only if people keep playing: live race and attack mode. (if you make a word, you will send a random filler block over to the other player that they cannot control)
 - **iPhone app:** Capacitor, Apple Developer Program, a macOS build (cloud service if you have no Mac).
 - **Monetisation:** decide ads, remove-ads purchase or cosmetics only after you see how people play.
 - **Limited pool mode** and other modes from the GDD.
@@ -588,38 +555,7 @@ M0 and M1 are one or two sessions each. M2 is one or two sessions. M3 depends on
 
 ### 8.1 File map
 
-```
-word-drop/
-  .cursor/rules/word-drop.mdc        project rules (done)
-  .github/workflows/ci.yml           tests + build on push (done; Android workflow in M7)
-  docs/
-    GDD.md                           the full design and build plan (done)
-    PROJECT_STATUS_AND_ROADMAP.md    this file
-  public/
-    favicon.svg                      placeholder (real icon in M6)
-    words/enable.txt                 the dictionary the game loads (done)
-  data/wordlists/                    eowl.txt, freq-word.txt: spare lists, NOT shipped (done)
-    sounds/, fonts/                  not needed yet / M6
-  src/
-    architecture.test.ts             the rules file as tests (done)
-    core/                            rules, 7 modules + 9 test files (done)
-    game/
-      main.ts, dictionary.ts         done (wordlists.test.ts checks the real files)
-      scenes/ Boot, Menu, Play, GameOver, Settings, Instructions   done
-      views/  BoardView, TileView, Buttons, HUD, text   done
-      logic/                         labels, events, controls, session + their tests (done, M2)
-    ui/
-      theme.ts                       done
-      NightGrid.dc.html              design reference (not loaded by the game)
-    audio/index.ts                   done (synthesized)
-    storage/index.ts                 done (best score only)
-    main.ts                          done
-  index.html                         done (loads Google Font; self-host in M6)
-  vite.config.ts                     base './' (done)
-  tsconfig.json                      strict on (done)
-  package.json
-  README.md, CREDITS.md              done (CREDITS finished for word lists; fonts in M6)
-```
+The living map is [CODE_STRUCTURE.md](CODE_STRUCTURE.md). This appendix no longer keeps a second tree.
 
 ### 8.2 Commands
 

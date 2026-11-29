@@ -7,7 +7,8 @@ Any run of three or more letters that is closed off by a wall or a filler block 
 scores. Letters that sit side by side without making a word cost their points, and breaking a word loses its points, so every drop is a decision. Letters use Scrabble values and Scrabble frequencies, and each tile shows its points.
 
 The full design is in [docs/GDD.md](docs/GDD.md). What is built, what is next and what is still
-broken is in [docs/PROJECT_STATUS_AND_ROADMAP.md](docs/PROJECT_STATUS_AND_ROADMAP.md).
+broken is in [docs/PROJECT_STATUS_AND_ROADMAP.md](docs/PROJECT_STATUS_AND_ROADMAP.md). How the code
+fits together is in [docs/CODE_STRUCTURE.md](docs/CODE_STRUCTURE.md).
 
 ## Quick start
 
@@ -41,18 +42,13 @@ If it does not load, allow Node.js through the Windows firewall for private netw
 
 ## How the code is organised
 
-| Folder | What lives there |
-| --- | --- |
-| `src/core` | All game rules. Pure, deterministic TypeScript with no Phaser, no browser APIs and no `Math.random`. Fully unit tested. |
-| `src/game` | Phaser scenes and views. They only draw state and send player actions to the core. |
-| `src/ui` | `theme.ts`, the single home of colours, fonts, sizes and layout. |
-| `src/audio` | Sounds, synthesised with the Web Audio API (no sound files). |
-| `src/storage` | Saved data (best score and so on) behind one small interface. |
-| `public/words` | The word list the game loads (`enable.txt`). Everything in `public/` is shipped to players. |
-| `data/wordlists` | Spare word lists that are not shipped (see `CREDITS.md`). |
+The map of the layers, the path of one turn, and a proposed rearrangement are in
+[docs/CODE_STRUCTURE.md](docs/CODE_STRUCTURE.md).
 
-These rules are enforced automatically by `src/architecture.test.ts`, so breaking one fails
-`npm test`.
+`src/core` holds the rules. `src/game/logic` decides what the screen does and never imports Phaser.
+Scenes and views draw. Colours live in `src/ui/theme.ts`. Saved data goes through `src/storage`.
+`src/architecture.test.ts` fails `npm test` if those boundaries break. The word list the game loads
+is `public/words/enable.txt`. Spare lists in `data/wordlists/` are not shipped (see `CREDITS.md`).
 
 ## Quality checks
 

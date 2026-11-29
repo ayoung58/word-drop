@@ -1,5 +1,7 @@
 # Word Drop core
 
+Where this folder sits in the rest of the app is in [docs/CODE_STRUCTURE.md](../../docs/CODE_STRUCTURE.md). This file is how to call the rules.
+
 The game rules as pure TypeScript. No Phaser, no DOM, no browser storage, no Math.random, no Date.now.
 Tests use Vitest (`npm test`).
 

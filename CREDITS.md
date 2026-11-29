@@ -3,8 +3,8 @@
 Word Drop stands on other people's work. This file lists it, with the licence text where a
 licence asks for that. Keep it up to date whenever a word list, font or sound is added or removed.
 
-**Status:** word lists are done. Fonts, sounds and artwork are listed at the bottom and will be
-completed in later milestones (see `docs/PROJECT_STATUS_AND_ROADMAP.md`).
+**Status:** word lists done. Chakra Petch self-hosted (M5). Sounds and final artwork are listed
+at the bottom and will be completed in later milestones (see `docs/PROJECT_STATUS_AND_ROADMAP.md`).
 
 ## Word lists
 
@@ -120,9 +120,24 @@ list). It does not replace the separate terms of ENABLE (public domain) and EOWL
 - [Vite](https://vite.dev/) (MIT), [Vitest](https://vitest.dev/) (MIT) and
   [TypeScript](https://www.typescriptlang.org/) (Apache 2.0), tooling.
 
-## Fonts, sounds, artwork (to be completed)
+## Fonts
 
-- **Chakra Petch** (Cadson Demak), SIL Open Font Licence 1.1, loaded from Google Fonts. To be
-  bundled with the game and its licence file added in a later milestone.
+### Chakra Petch (SIL Open Font Licence 1.1)
+
+Designed by **Cadson Demak**. Self-hosted in `public/fonts/` as of M5 (two WOFF2 weights: 600 and
+700). Downloaded from Google Fonts. The SIL Open Font Licence permits use, study, modification and
+redistribution provided the font is not sold by itself.
+
+> Copyright 2018 The Chakra Petch Project Authors (https://github.com/cadsondemak/Chakra-Petch)
+>
+> This Font Software is licensed under the SIL Open Font License, Version 1.1.
+> This licence is available at https://openfontlicense.org/open-font-license-official-text/
+
+The full licence text is available at the URL above and in the upstream font repository at
+https://github.com/cadsondemak/Chakra-Petch.
+
+## Sounds and artwork (to be completed in later milestones)
+
 - **Sounds:** generated in code with the Web Audio API. No third-party sound files yet.
-- **Icon and artwork:** the favicon is a placeholder. The final icon is planned for milestone M6.
+- **Icon and artwork:** placeholder W-tile PNG icons generated in M5 (`scripts/gen-icons.mjs`).
+  The final icon and logo are planned for milestone M6.
