@@ -58,30 +58,30 @@ describe('shareResult', () => {
   it('counts the closed words and the length of the longest', () => {
     const s = boardWith(['CAT#....', 'STARE#..']);
     const e = evaluate(s, dict);
-    const r = shareResult(s, e);
+    const r = shareResult(s, e, 61_000);
     expect(r.score).toBe(e.score);
-    expect(r).toMatchObject({ words: 2, longest: 5 });
+    expect(r).toMatchObject({ timeMs: 61_000, words: 2, longest: 5 });
   });
 
   it('has no words and a longest of 0 for an empty board', () => {
     const s = createGame(1);
-    expect(shareResult(s, evaluate(s, dict))).toMatchObject({ words: 0, longest: 0 });
+    expect(shareResult(s, evaluate(s, dict), 0)).toMatchObject({ words: 0, longest: 0 });
   });
 
   it('does not count open words', () => {
     const s = boardWith(['.CAT....']);
-    expect(shareResult(s, evaluate(s, dict))).toMatchObject({ words: 0, longest: 0 });
+    expect(shareResult(s, evaluate(s, dict), 0)).toMatchObject({ words: 0, longest: 0 });
   });
 
   it('works on a board from real play', () => {
     let s = createGame(4);
     for (let i = 0; i < 60; i++) s = step(s, { type: 'drop' });
-    expect(shareResult(s, evaluate(s, dict)).rows).toHaveLength(BOARD_H);
+    expect(shareResult(s, evaluate(s, dict), 0).rows).toHaveLength(BOARD_H);
   });
 });
 
 describe('shareText', () => {
-  const result = { score: 42, words: 5, longest: 6, rows: ['GGFRL...', 'Y.......'] };
+  const result = { score: 42, timeMs: 61_000, words: 5, longest: 6, rows: ['GGFRL...', 'Y.......'] };
   const text = shareText('2026-11-28', result, 3, { streak: 4, longestStreak: 9 });
   const lines = text.split('\n');
 

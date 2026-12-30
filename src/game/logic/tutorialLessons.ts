@@ -2,7 +2,7 @@
 // To change what a lesson teaches, edit its entry; to drop a feature, delete its entry (nothing else refers to it).
 // Every number shown to the player is read from the real scoring, so a rule change cannot leave the text wrong.
 // The penalty lessons come in two versions (see PENALTY_RULE in core/config.ts); `buildLessons(rule)` makes either one.
-import { BOARD_H, FREEZE_TICKS, PEEK_DROPS, PENALTY_RULE, SHOVEL_COST, letterValue } from '../../core/config';
+import { BOARD_H, FREEZE_TICKS, LOOK_AHEAD, PENALTY_RULE, SHOVEL_COST, letterValue } from '../../core/config';
 import type { PenaltyRule } from '../../core/config';
 import { cellAt } from '../../core/board';
 import type { Evaluation, GameState } from '../../core/types';
@@ -13,7 +13,7 @@ export const TUTORIAL_SPAWN_ROW = 4;
 /** Most rows of board a lesson may draw: the piece needs the free rows above them to sit in. */
 export const MAX_LESSON_ROWS = BOARD_H - TUTORIAL_SPAWN_ROW - 1;
 /** Longest caption that fits on the card next to its button (checked by a test while every lesson is played). */
-export const MAX_CAPTION_CHARS = 175;
+export const MAX_CAPTION_CHARS = 160;
 
 /** A button that works in a step: one of the ten piece buttons, or the Finish flag in the header. */
 export type Allow = ControlId | 'finish';
@@ -117,10 +117,10 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
       vowels: ['A', 'E', 'I', 'O'],
       fallMs: 1500,
       steps: [
-        moveTo(BOTTOM, 5, 'A piece is falling slowly. Press Right to slide it above the marked square.'),
-        dropInto(BOTTOM, 5, 'Press Down to drop it one row at a time, or wait and gravity will do it. It stops on the floor or another tile.'),
+        moveTo(BOTTOM, 5, 'A piece is falling slowly. Press Right, or swipe right on the board, to slide it above the marked square.'),
+        dropInto(BOTTOM, 5, 'Press Down or swipe down to drop it one row, or wait and gravity will do it. It stops on the floor or another tile.'),
       ],
-      outro: 'You can hold a button to repeat it. With a keyboard, use the arrow keys and Space.',
+      outro: 'One swipe is one step. Hold a button to repeat it. With a keyboard, use the arrow keys and Space.',
     },
     {
       id: 'switch',
@@ -132,16 +132,16 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
       fallMs: 1500,
       steps: [
         {
-          say: 'This piece is a vowel. Each type button shows the next letter of its kind. Press Consonant to swap the piece.',
+          say: 'This piece is a vowel. The first two buttons show the next vowel and the next consonant. Press the consonant to swap.',
           allow: ['consonant'],
           done: (c) => c.state.piece?.kind === 'consonant',
         },
         {
-          say: 'Vowel is greyed out now: for one piece you cannot go back to a type you have left. Press Filler for a black wall block.',
+          say: 'The vowel is greyed out now: for one piece you cannot go back to a type you have left. Press the dark block for a wall.',
           allow: ['filler'],
           done: (c) => c.state.piece?.kind === 'filler',
         },
-        { say: 'The next piece starts as the last type you chose. A real piece also restarts from the top when you switch; here we keep it low.', allow: [] },
+        { say: 'The next piece starts as the last type you chose. In a real game, switching also restarts the drop from the top.', allow: [] },
       ],
       outro: 'You can switch as often as you like, but only once per type. Choose before you drop.',
     },
@@ -173,14 +173,14 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
         moveTo(BOTTOM, 1, 'Build CAT. Slide this A above the marked square, next to the C.'),
         dropInto(BOTTOM, 1, 'Drop it.'),
         {
-          say: (v) => `C and A side by side are not a word yet, so their letters cost points (red): ${signed(v.evaluation.boardScore)}. Press Consonant to get a T.`,
+          say: (v) => `C and A side by side are not a word yet, so their letters cost points (red): ${signed(v.evaluation.boardScore)}. Press the T.`,
           allow: ['consonant'],
           done: (c) => c.state.piece?.kind === 'consonant' && c.state.piece.letter === 'T',
         },
         moveTo(BOTTOM, 2, 'Slide the T above the marked square, after the A.'),
         dropInto(BOTTOM, 2, 'Drop it.'),
         {
-          say: (v) => `CAT is a word, so the cost is gone. It is yellow: pending, not scored (${signed(v.evaluation.boardScore)}). It needs a wall. Press Filler.`,
+          say: (v) => `CAT is a word, so the cost is gone. It is yellow: pending, not scored (${signed(v.evaluation.boardScore)}). It needs a wall: press the dark block.`,
           allow: ['filler'],
           done: (c) => c.state.piece?.kind === 'filler',
         },
@@ -206,8 +206,8 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
       piece: { kind: 'consonant', col: 5 },
       consonants: ['G', 'T', 'R', 'N'],
       fallMs: 1500,
-      steps: [moveTo(BOTTOM, 2, 'This G finishes DOG. Slide it above the marked square: a x2 premium square.'), dropInto(BOTTOM, 2, 'Drop it.')],
-      outro: (v) => `DOG closed: (${letterValue('D')} + ${letterValue('O')} + ${letterValue('G')}) x 2 = ${v.evaluation.boardScore}. A premium square multiplies the whole word, never a mistake.`,
+      steps: [moveTo(BOTTOM, 2, 'This G finishes DOG. Slide it above the marked square: a ×2 premium square.'), dropInto(BOTTOM, 2, 'Drop it.')],
+      outro: (v) => `DOG closed: (${letterValue('D')} + ${letterValue('O')} + ${letterValue('G')}) × 2 = ${v.evaluation.boardScore}. A premium square multiplies the whole word, never a mistake.`,
     },
     {
       id: 'wildcard',
@@ -217,25 +217,29 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
       vowels: ['U', 'I', 'U', 'I'],
       fallMs: 1500,
       steps: [
-        { say: 'A U would make CAU, which is not a word. Press Wildcard to turn the piece into a blank that fits any letter.', allow: ['wildcard'], done: (c) => c.state.piece?.kind === 'wildcard' },
+        { say: 'A U would make CAU, which is not a word. Press the question mark to turn the piece into a blank that fits any letter.', allow: ['wildcard'], done: (c) => c.state.piece?.kind === 'wildcard' },
         moveTo(BOTTOM, 2, 'Slide it above the marked square.'),
         { ...dropInto(BOTTOM, 2, 'Drop it.'), done: (c) => cellAt(c.state.grid, BOTTOM, 2)?.kind === 'letter' },
       ],
       outro: (v) => `The blank completes any word it can (CAT, CAB, CAN...) but is worth 0, so CA? scores ${signed(v.evaluation.boardScore)}. Wildcards left: ${v.state.charges.wildcard}.`,
     },
     {
-      id: 'peek',
-      title: 'Peek',
+      id: 'reserve',
+      title: 'Look ahead and reserve',
       rows: [],
       piece: { kind: 'vowel', col: 3 },
-      vowels: ['A', 'E', 'I', 'O'],
-      consonants: ['T', 'R', 'N', 'S'],
+      vowels: ['A', 'E', 'I', 'O', 'U', 'A', 'E', 'I'],
+      consonants: ['T', 'R', 'N', 'S', 'L', 'D', 'C'],
       fallMs: 1500,
       steps: [
-        { say: 'The Vowel and Consonant buttons show the next letter. Press Peek while it is falling to see one letter further ahead.', allow: ['peek'], done: (c) => c.state.peekDropsLeft > 0 },
-        { say: `Each button now shows two letters: the next one, and the one after. Peek lasts for ${PEEK_DROPS} pieces.`, allow: [] },
+        { say: `The column on the right shows what comes next: ${LOOK_AHEAD} consonants on top, ${LOOK_AHEAD} vowels below. The lit one is the letter on the button.`, allow: [] },
+        { say: 'Press Reserve to keep this A for later. The next vowel falls in its place.', allow: ['reserve'], done: (c) => c.state.reserve !== null },
+        dropInto(BOTTOM, 2, 'The A has to wait until something has landed. Drop this E on the marked square.'),
+        { say: 'Now the A is ready. Press it to swap it in.', allow: ['reserve'], done: (c) => c.state.piece?.fromReserve === true },
+        // Two columns away from the E, so the two letters do not make a bad run.
+        dropInto(BOTTOM, 5, 'A piece from the reserve must be placed, so the other blocks are off. Drop the A on the marked square.'),
       ],
-      outro: 'Use it to decide which letter to wait for, or when to spend a wildcard.',
+      outro: 'The reserve is empty again. It can hold any letter or a filler until you need it.',
     },
     {
       id: 'freeze',
@@ -244,7 +248,7 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
       piece: { kind: 'vowel', col: 3 },
       vowels: ['A', 'E', 'I', 'O'],
       steps: [
-        { say: 'This piece now falls by itself. Press Freeze before it lands.', allow: ['freeze'], fallMs: 1100, done: (c) => c.state.freezeTicksLeft > 0 },
+        { say: 'This piece falls by itself. Press the snowflake before it lands.', allow: ['freeze'], fallMs: 1100, done: (c) => c.state.freezeTicksLeft > 0 },
         { say: 'Frozen: the fall is paused for a few steps. You can still slide the piece and press Down to place it.', allow: ['left', 'right', 'down'], fallMs: 1100, done: (c) => c.state.placed >= 1 },
       ],
       outro: `Freeze gives you time to think, not extra moves. It skips the next ${FREEZE_TICKS} falls.`,
@@ -258,7 +262,7 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
       fallMs: 1500,
       steps: [
         {
-          say: (v) => `CAZ is not a word, so it costs ${-v.evaluation.boardScore}. The shovel removes any tile for ${SHOVEL_COST} points. Press Shovel.`,
+          say: (v) => `CAZ is not a word, so it costs ${-v.evaluation.boardScore}. The shovel removes any tile for ${SHOVEL_COST} points. Press it.`,
           allow: ['shovel'],
           done: (c) => c.armed,
         },

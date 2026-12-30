@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellAt, setCell } from './board';
-import { CONSONANT_BAG, FILLER_COST, FREEZE_TICKS, PEEK_DROPS, VOWEL_BAG } from './config';
+import { CONSONANT_BAG, FILLER_COST, FREEZE_TICKS, VOWEL_BAG } from './config';
 import { createGame, step } from './game';
 import { buttonPreview } from './pieces';
 import { evaluate } from './scoring';
@@ -147,12 +147,16 @@ describe('powerups', () => {
     expect(piece(filler).kind).toBe('filler');
   });
 
-  it('peek lasts a few landings', () => {
-    let s = run(createGame(3), { type: 'peek' });
-    expect(s.peekDropsLeft).toBe(PEEK_DROPS);
-    expect(s.charges.peek).toBe(1);
-    s = run(s, ...times(10, { type: 'drop' }));
-    expect(s.peekDropsLeft).toBe(PEEK_DROPS - 1);
+  it('does not spend a wildcard charge on a piece that already is a wildcard from the bag', () => {
+    const s = createGame(3);
+    piece(s).letter = '?';
+    expect(step(s, { type: 'wildcard' })).toEqual(s);
+  });
+
+  it('puts a wildcard that fell from a bag on the board as a wildcard', () => {
+    const s = createGame(3);
+    piece(s).letter = '?';
+    expect(cellAt(run(s, ...times(10, { type: 'drop' })).grid, 9, 3)).toEqual({ kind: 'letter', letter: '?' });
   });
 
   it('freeze skips gravity ticks but not soft drops', () => {
@@ -183,13 +187,13 @@ describe('powerups', () => {
 });
 
 describe('previews', () => {
-  it('shows what each button would give, and the letter after it', () => {
+  it('shows what each button would give, and the letters after it', () => {
     const s = createGame(11);
     const p = buttonPreview(s);
     expect(p.vowel.now).toBe(piece(s).letter);
-    expect(p.vowel.then).toBe(s.vowelQueue[0]);
+    expect(p.vowel.upcoming).toEqual(s.vowelQueue.slice(0, 5));
     expect(p.consonant.now).toBe(s.consonantQueue[0]);
-    expect(p.consonant.then).toBe(s.consonantQueue[1]);
+    expect(p.consonant.upcoming).toEqual(s.consonantQueue.slice(1, 6));
   });
 });
 

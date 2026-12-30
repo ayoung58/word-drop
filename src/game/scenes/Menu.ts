@@ -14,7 +14,7 @@ import { openInstructions } from './Instructions';
 
 /** The title is drawn as tiles: WORD is a scored (green) word, and the D is shared with DROP. */
 const TITLE_SCORED = 4;
-const TITLE_SCALE = 1.1;
+const TITLE_SCALE = 1.18;
 const TITLE_STEP = (CELL + GAP / 2) * TITLE_SCALE;
 
 const MODE_NAME: Record<ModeId, string> = { classic: 'Classic', daily: 'Daily' };

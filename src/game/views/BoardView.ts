@@ -2,7 +2,9 @@ import type Phaser from 'phaser';
 import { BOARD_H, BOARD_W } from '../../core/config';
 import type { BadRun, GameState, WordHit } from '../../core/types';
 import { BOARD_PX_H, BOARD_PX_W, cellAtPoint, cellCenter, FADED_ALPHA, LAYOUT, PIECE_GLIDE_MS } from '../../ui/theme';
-import { badCells, markWords } from '../logic/labels';
+import type { Command } from '../logic/controls';
+import { badCells, markWords, pieceFace } from '../logic/labels';
+import { SwipeTracker } from '../logic/swipe';
 import { TileView } from './TileView';
 import type { TileLook } from './TileView';
 
@@ -15,8 +17,16 @@ export class BoardView {
   private readonly scene: Phaser.Scene;
   /** The Motion setting: no squash, pulse or glide. The board is still drawn, it just does not move. */
   private reduced = false;
+  private readonly swipe = new SwipeTracker();
+  private readonly onSwipe: (command: Command) => void;
+  /** The finger that started the swipe, so a second finger on a button cannot steer it. */
+  private swipePointer = -1;
+  /** The shovel is waiting for a tile, as of the last render. */
+  private targeting = false;
 
-  constructor(scene: Phaser.Scene, onCellTap: (row: number, col: number) => void) {
+  /** `onSwipe` gets the same command as the matching button. */
+  constructor(scene: Phaser.Scene, onCellTap: (row: number, col: number) => void, onSwipe: (command: Command) => void) {
+    this.onSwipe = onSwipe;
     this.scene = scene;
     for (let r = 0; r < BOARD_H; r++) {
       const line: TileView[] = [];
@@ -30,14 +40,34 @@ export class BoardView {
     this.piece = new TileView(scene, 0, 0);
     this.piece.root.setVisible(false);
 
-    // One touch zone over the whole board; it is only used to pick a tile for the shovel.
+    // One touch zone over the whole board: a tap picks a tile for the shovel, and a swipe that starts here moves the piece.
     scene.add
       .zone(LAYOUT.boardX + BOARD_PX_W / 2, LAYOUT.boardY + BOARD_PX_H / 2, BOARD_PX_W, BOARD_PX_H)
       .setInteractive()
       .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        // Asked before the tap is handled, because the tap puts the shovel away: digging must not also move the piece.
+        if (!this.targeting) {
+          this.swipe.begin(pointer.x, pointer.y);
+          this.swipePointer = pointer.id;
+        }
         const hit = cellAtPoint(pointer.x, pointer.y);
         if (hit) onCellTap(hit.row, hit.col);
       });
+    // Listened to on the whole screen, so a swipe still counts when the finger runs off the board.
+    scene.input.on('pointermove', (pointer: Phaser.Input.Pointer) => this.trackSwipe(pointer));
+    for (const event of ['pointerup', 'pointerupoutside']) {
+      scene.input.on(event, (pointer: Phaser.Input.Pointer) => {
+        // A very quick flick can end before a single move is reported, so the end point counts too.
+        this.trackSwipe(pointer);
+        if (pointer.id === this.swipePointer) this.swipe.end();
+      });
+    }
+  }
+
+  private trackSwipe(pointer: Phaser.Input.Pointer): void {
+    if (pointer.id !== this.swipePointer) return;
+    const command = this.swipe.move(pointer.x, pointer.y);
+    if (command) this.onSwipe(command);
   }
 
   /**
@@ -46,6 +76,7 @@ export class BoardView {
    * `targeting` outlines every tile while the shovel is armed.
    */
   render(state: GameState, words: readonly WordHit[], badRuns: readonly BadRun[], targeting: boolean): void {
+    this.targeting = targeting;
     const marks = markWords(words);
     const bad = badCells(badRuns);
     for (let r = 0; r < BOARD_H; r++) {
@@ -108,7 +139,7 @@ export class BoardView {
       this.lastPiece = null;
       return;
     }
-    this.piece.setLook({ kind: 'piece', face: p.kind === 'filler' ? 'filler' : p.kind === 'wildcard' ? 'wildcard' : 'letter', letter: p.letter ?? '' });
+    this.piece.setLook({ kind: 'piece', face: pieceFace(p.kind, p.letter), letter: p.letter ?? '' });
     const { x, y } = cellCenter(p.row, p.col);
     const root = this.piece.root;
     // Glide when the piece moves one step down or sideways; snap when it spawns or restarts at the top.

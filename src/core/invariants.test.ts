@@ -27,10 +27,11 @@ function problems(s: GameState): string[] {
   if (!Number.isInteger(shovelUses)) out.push(`spent ${s.spent} is not a multiple of the shovel cost`);
   if (tiles !== s.placed - shovelUses) out.push(`tiles ${tiles} != placed ${s.placed} - shovels ${shovelUses}`);
 
-  for (const key of ['wildcard', 'peek', 'freeze'] as const) {
+  for (const key of ['wildcard', 'freeze'] as const) {
     if (s.charges[key] < 0 || s.charges[key] > START_CHARGES[key]) out.push(`${key} charges out of range: ${s.charges[key]}`);
   }
-  if (s.peekDropsLeft < 0) out.push('peekDropsLeft below 0');
+  if (s.reserveLocked && s.reserve === null) out.push('the reserve is locked but empty');
+  if (s.piece?.fromReserve && s.reserve !== null) out.push('a piece from the reserve is falling but the reserve is full');
   if (s.freezeTicksLeft < 0) out.push('freezeTicksLeft below 0');
   if (s.vowelQueue.length < QUEUE_LENGTH || s.consonantQueue.length < QUEUE_LENGTH) out.push('a letter queue ran short');
 

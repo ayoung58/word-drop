@@ -23,7 +23,7 @@ describe('autosave', () => {
     const s = make(store);
     land(s, 1);
     expect(store.gameSaves).toHaveLength(1);
-    expect(store.games.classic).toEqual({ version: STATE_VERSION, score: s.evaluated.score, state: s.state });
+    expect(store.games.classic).toEqual({ version: STATE_VERSION, score: s.evaluated.score, elapsedMs: 0, state: s.state });
     land(s, 3);
     expect(store.gameSaves).toHaveLength(3);
   });

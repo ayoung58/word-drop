@@ -67,7 +67,7 @@ type Phase = 'step' | 'lessonDone' | 'left';
 const NOTHING: TutorialUpdate = { events: [], redraw: 'none' };
 const STILL: TutorialUpdate = { events: [], redraw: 'still' };
 
-const CONTROL_IDS: readonly ControlId[] = ['vowel', 'consonant', 'filler', 'wildcard', 'peek', 'freeze', 'shovel', 'left', 'down', 'right'];
+const CONTROL_IDS: readonly ControlId[] = ['vowel', 'consonant', 'reserve', 'filler', 'wildcard', 'freeze', 'shovel', 'left', 'down', 'right'];
 
 /** Which button an action comes from, so a step can say which buttons it allows. Null for actions that have no button. */
 function controlOf(action: Action): ControlId | null {
@@ -81,7 +81,7 @@ function controlOf(action: Action): ControlId | null {
     case 'switch':
       return action.to;
     case 'wildcard':
-    case 'peek':
+    case 'reserve':
     case 'freeze':
       return action.type;
     default:
@@ -112,7 +112,7 @@ export function lessonState(lesson: Lesson): GameState {
   s.consonantQueue = [...(lesson.consonants ?? [])];
   refillQueues(s);
   s.charges = { ...START_CHARGES };
-  const piece: Piece = { row: TUTORIAL_SPAWN_ROW, col: lesson.piece.col, kind: 'vowel', letter: null, left: [] };
+  const piece: Piece = { row: TUTORIAL_SPAWN_ROW, col: lesson.piece.col, kind: 'vowel', letter: null, left: [], fromReserve: false };
   setPieceKind(s, piece, lesson.piece.kind);
   s.piece = piece;
   return s;

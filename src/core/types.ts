@@ -14,11 +14,18 @@ export interface Piece {
   letter: string | null;
   /** Types the player has already left for this piece. They cannot switch back to them. */
   left: SwitchTarget[];
+  /** It came out of the reserve, so it must be placed: it cannot be switched or reserved again. */
+  fromReserve: boolean;
+}
+
+/** A piece waiting in the reserve. A wildcard that fell from a bag keeps the kind of that bag, with the letter '?'. */
+export interface ReservedPiece {
+  kind: SwitchTarget;
+  letter: string | null;
 }
 
 export interface Charges {
   wildcard: number;
-  peek: number;
   freeze: number;
 }
 
@@ -30,7 +37,8 @@ export interface GameState {
   seed: number;
   /** Optional so saves from before the Daily mode stay valid; absent means Classic. */
   mode?: GameMode;
-  rng: { s: number };
+  /** One generator per bag, so the letters do not depend on the order in which the player picks types. */
+  rng: { vowel: { s: number }; consonant: { s: number } };
   grid: Grid;
   /** 0 = no premium, otherwise 2 or 3. */
   premium: number[][];
@@ -43,7 +51,9 @@ export interface GameState {
   /** Points spent on the shovel. */
   spent: number;
   charges: Charges;
-  peekDropsLeft: number;
+  reserve: ReservedPiece | null;
+  /** A piece was put in the reserve this turn, so it cannot be taken out until something has landed. */
+  reserveLocked: boolean;
   freezeTicksLeft: number;
   over: boolean;
   /**
@@ -62,7 +72,8 @@ export type Action =
   | { type: 'tick' }
   | { type: 'switch'; to: SwitchTarget }
   | { type: 'wildcard' }
-  | { type: 'peek' }
+  /** Puts the falling piece in the empty reserve, or swaps the reserved piece in. */
+  | { type: 'reserve' }
   | { type: 'freeze' }
   | { type: 'shovel'; row: number; col: number }
   /**

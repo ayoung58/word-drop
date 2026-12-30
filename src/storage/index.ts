@@ -13,6 +13,8 @@ export interface Settings {
 /** What is kept of a finished Daily game, enough to show and share it without the board. */
 export interface DailyShare {
   score: number;
+  /** Playing time, which breaks a tie. Null for a result from before the game had a clock. */
+  timeMs: number | null;
   /** Closed (scored) words. */
   words: number;
   /** Letters in the longest closed word, 0 if there was none. A length, not the word, so sharing spoils nothing. */
@@ -32,6 +34,8 @@ export interface DailyRecord {
 export interface StoredData {
   /** The Classic best. Daily has its own result in `daily`. */
   bestScore: number;
+  /** Playing time of the Classic best. Null when there is none, or when it is from before the game had a clock. */
+  bestTimeMs: number | null;
   /** Consecutive days with a finished Daily, as of `lastPlayedDate` (see streak.ts for what to show). */
   streak: number;
   /** The longest streak ever. */
@@ -53,6 +57,8 @@ export interface SavedGame {
   version: number;
   /** The score at the time, for the Continue prompt. */
   score: number;
+  /** Playing time so far, so the clock carries on where it stopped. */
+  elapsedMs: number;
   state: GameState;
 }
 
@@ -61,7 +67,7 @@ const KEY = 'word-drop';
 const gameKey = (mode: ModeId): string => `${KEY}-game-${mode}`;
 
 const DEFAULT_SETTINGS: Settings = { muted: false, reducedMotion: false };
-const DEFAULTS: StoredData = { bestScore: 0, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: DEFAULT_SETTINGS, tutorialSeen: false };
+const DEFAULTS: StoredData = { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: DEFAULT_SETTINGS, tutorialSeen: false };
 
 /** A fresh copy each time, so nobody can change the defaults by changing what they were given. */
 const defaults = (): StoredData => ({ ...DEFAULTS, settings: { ...DEFAULT_SETTINGS } });
@@ -76,6 +82,9 @@ function readSettings(raw: unknown): Settings {
 }
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/** A time that is missing (an older save) or damaged is unknown; the score it belongs to is still good. */
+const readTime = (v: unknown): number | null => (isCount(v) ? v : null);
 
 /** A damaged Daily record is dropped (the player loses today's tries, nothing else) rather than shown wrongly. */
 function readDaily(raw: unknown): DailyRecord | null {
@@ -93,7 +102,7 @@ function readDaily(raw: unknown): DailyRecord | null {
     isCount(b.longest) &&
     Array.isArray(b.rows) &&
     b.rows.every((row) => typeof row === 'string');
-  return ok ? { date: r.date, tries: r.tries, best: r.best as DailyShare } : null;
+  return ok ? { date: r.date, tries: r.tries, best: { ...(r.best as DailyShare), timeMs: readTime(b.timeMs) } } : null;
 }
 
 export function load(): StoredData {
@@ -105,6 +114,7 @@ export function load(): StoredData {
     const merged = { ...defaults(), ...parsed };
     return {
       ...merged,
+      bestTimeMs: readTime(parsed.bestTimeMs),
       // A save from before the longest streak was kept starts it at the current streak.
       longestStreak: Math.max(isCount(parsed.longestStreak) ? parsed.longestStreak : 0, isCount(merged.streak) ? merged.streak : 0),
       daily: readDaily(parsed.daily),

@@ -463,7 +463,7 @@ describe('game over', () => {
 
     expect(s.frame(GAME_OVER_DELAY_MS - 1).events).toEqual([]);
     const shown = s.frame(1);
-    expect(shown.events).toEqual([{ type: 'showGameOver', mode: 'classic', score: s.evaluated.score, best: s.evaluated.score, newBest: true, daily: null }]);
+    expect(shown.events).toEqual([{ type: 'showGameOver', mode: 'classic', score: s.evaluated.score, best: s.evaluated.score, timeMs: 0, bestTimeMs: 0, newBest: true, daily: null }]);
     expect(s.frame(10_000).events).toEqual([]); // only once
   });
 
@@ -477,10 +477,10 @@ describe('game over', () => {
     expect(shown).toMatchObject({ type: 'showGameOver', best: 1_000_000, newBest: false });
   });
 
-  it('does not save an equal score, which is not a new best', () => {
+  it('does not save an equal score in the same time, which is not a new best', () => {
     const probe = make(7);
     playToGameOver(probe);
-    const store = fakeStore({ bestScore: probe.evaluated.score });
+    const store = fakeStore({ bestScore: probe.evaluated.score, bestTimeMs: 0 });
     const s = make(7, store);
     playToGameOver(s);
     expect(store.saves).toEqual([]);
@@ -576,7 +576,7 @@ describe('the instant Game Over report (roadmap 4.3)', () => {
 
   it('never ends before the board is full, whatever mix of presses comes first', () => {
     const s = make(5);
-    const mix = [BUTTON_COMMANDS.wildcard, BUTTON_COMMANDS.left, BUTTON_COMMANDS.down, BUTTON_COMMANDS.right, BUTTON_COMMANDS.peek, BUTTON_COMMANDS.freeze, BUTTON_COMMANDS.down];
+    const mix = [BUTTON_COMMANDS.wildcard, BUTTON_COMMANDS.left, BUTTON_COMMANDS.down, BUTTON_COMMANDS.right, BUTTON_COMMANDS.reserve, BUTTON_COMMANDS.freeze, BUTTON_COMMANDS.down];
     for (let i = 0; i < 700 && !s.state.over; i++) s.press(mix[i % mix.length] ?? BUTTON_COMMANDS.down);
     if (s.state.over) expect(s.state.grid[0]?.every((cell) => cell !== null)).toBe(true);
   });

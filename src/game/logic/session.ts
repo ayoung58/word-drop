@@ -8,6 +8,7 @@ import { evaluate } from '../../core/scoring';
 import type { Action, Evaluation, GameState } from '../../core/types';
 import type { Dictionary } from '../../core/words';
 import type { ModeId, SavedGame, Settings, StoredData } from '../../storage';
+import { beats } from '../../storage/best';
 import { dailyToday, finishDaily, startDailyTry } from '../../storage/daily';
 import { controlStates } from './controls';
 import type { Command, ControlId, ControlState } from './controls';
@@ -17,6 +18,7 @@ import { shovelPenaltyCaption } from './labels';
 import { restorableDaily, restorableGame, toSavedGame } from './saves';
 import { changeSetting, settingLabel } from './settings';
 import { shareResult, shareText } from './share';
+import { formatTime } from './time';
 
 /** Lets the last landing animation play before the Game Over screen replaces the board. */
 export const GAME_OVER_DELAY_MS = 700;
@@ -72,6 +74,10 @@ export interface GameOverResult {
   score: number;
   /** Classic: the best score ever. Daily: the best score of today. */
   best: number;
+  /** This game's playing time. */
+  timeMs: number;
+  /** The time of `best`, or null when it is not known (a best from before the game had a clock). */
+  bestTimeMs: number | null;
   /** This game set a new best (of the same kind as `best`). */
   newBest: boolean;
   /** Null for Classic. */
@@ -158,6 +164,8 @@ export class PlaySession {
   private isEnding = false;
   /** Milliseconds since the last gravity tick. */
   private sinceTick = 0;
+  /** Playing time so far. It only grows while pieces can fall, so the pause menu and the shovel stop it and Freeze does not. */
+  private elapsedMs = 0;
   private sinceFill = 0;
   private confirmLeftMs = 0;
   private endingLeftMs = 0;
@@ -177,6 +185,7 @@ export class PlaySession {
     // A Daily game can only be continued on its own day; an older one has expired and counts as no save.
     const saved = this.mode === 'daily' ? restorableDaily(loaded, this.date) : restorableGame(loaded);
     if (saved) {
+      this.elapsedMs = loaded?.elapsedMs ?? 0;
       // The piece goes back to the top, so a continued game never starts with a piece about to land.
       this.game = restartDrop(saved);
       this.isWaiting = true;
@@ -230,6 +239,10 @@ export class PlaySession {
   get ending(): boolean {
     return this.isEnding;
   }
+  /** The playing time as the screen shows it, e.g. "3:42". */
+  get clock(): string {
+    return formatTime(this.elapsedMs);
+  }
   get settings(): Settings {
     return this.current;
   }
@@ -259,6 +272,8 @@ export class PlaySession {
       update = merge(update, this.fill());
     } else if (!this.isPaused && !this.isWaiting && !this.game.over) {
       this.sinceTick += deltaMs;
+      // Capped like gravity is: a tab left in the background comes back as one very long frame, and nobody played then.
+      this.elapsedMs += Math.min(deltaMs, this.fallIntervalMs);
       // At most one tick per frame, even after a long frame (a backgrounded tab): no catching up in a burst.
       if (this.sinceTick >= this.fallIntervalMs) {
         this.sinceTick = 0;
@@ -508,8 +523,13 @@ export class PlaySession {
     return { events, redraw: 'animated' };
   }
 
+  /** Whole milliseconds: frames come in fractions, and a saved time should be a plain number. */
+  private timeMs(): number {
+    return Math.round(this.elapsedMs);
+  }
+
   private autosave(): void {
-    this.store.saveGame(this.mode, toSavedGame(this.game, this.evaluation.score));
+    this.store.saveGame(this.mode, toSavedGame(this.game, this.evaluation.score, this.timeMs()));
   }
 
   /** Saves a new best score (never a lower one), forgets the saved game, and starts the wait before the Game Over screen. */
@@ -525,15 +545,20 @@ export class PlaySession {
   private concludeClassic(): GameOverResult {
     const score = this.evaluation.score;
     const stored = this.store.load();
-    const newBest = score > stored.bestScore;
-    if (newBest) this.store.save({ ...stored, bestScore: score });
-    return { mode: 'classic', score, best: Math.max(score, stored.bestScore), newBest, daily: null };
+    const mine = { score, timeMs: this.timeMs() };
+    const old = { score: stored.bestScore, timeMs: stored.bestTimeMs };
+    // A best of 0 with no time is the starting value, not a game: ending a first game at 0 is not a record.
+    const nothingYet = score === 0 && old.score === 0 && old.timeMs === null;
+    const newBest = !nothingYet && beats(mine, old);
+    if (newBest) this.store.save({ ...stored, bestScore: score, bestTimeMs: mine.timeMs });
+    const kept = newBest ? mine : old;
+    return { mode: 'classic', score, best: kept.score, timeMs: mine.timeMs, bestTimeMs: kept.timeMs, newBest, daily: null };
   }
 
   /** A finished Daily counts for the streak and keeps the day's best result. It never touches the Classic best. */
   private concludeDaily(): GameOverResult {
     const score = this.evaluation.score;
-    const mine = shareResult(this.game, this.evaluation);
+    const mine = shareResult(this.game, this.evaluation, this.timeMs());
     const { data, newBest } = finishDaily(this.store.load(), this.date, mine);
     this.store.save(data);
     const today = dailyToday(data, this.date);
@@ -550,6 +575,6 @@ export class PlaySession {
       longestStreak: data.longestStreak,
       shareText: shareText(this.date, kept, today.tries, { streak, longestStreak: data.longestStreak }),
     };
-    return { mode: 'daily', score, best: kept.score, newBest, daily: outcome };
+    return { mode: 'daily', score, best: kept.score, timeMs: this.timeMs(), bestTimeMs: kept.timeMs, newBest, daily: outcome };
   }
 }

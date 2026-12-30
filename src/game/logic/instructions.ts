@@ -2,7 +2,7 @@
 // to drop a feature, delete one page. Numbers in the text come from the game settings so they cannot go stale.
 // Every example board is scored by core's own `evaluate`, so the numbers printed under it are never hand-typed.
 import { createGrid } from '../../core/board';
-import { BOARD_H, BOARD_W, FILLER_COST, MIN_WORD_LENGTH, SHOVEL_COST } from '../../core/config';
+import { BOARD_H, BOARD_W, FILLER_COST, LOOK_AHEAD, MIN_WORD_LENGTH, SHOVEL_COST } from '../../core/config';
 import { evaluate } from '../../core/scoring';
 import { createDictionary } from '../../core/words';
 import { badCells, markWords } from './labels';
@@ -36,7 +36,8 @@ const PAGES: InstructionPage[] = [
     id: 'goal',
     title: 'THE GOAL',
     text: [
-      `Pieces fall one at a time onto a board of ${BOARD_W} by ${BOARD_H}. Each one is a vowel, a consonant or a black filler block.`,
+      `Pieces fall one at a time onto a board of ${BOARD_W} by ${BOARD_H}. Each one is a vowel, a consonant or a dark filler block.`,
+      'Move it with the arrow buttons, or swipe on the board: one swipe left, right or down is one step.',
       'Build words across (left to right) and down (top to bottom), like a crossword.',
       'Your score is live: it goes up when you make words and down when you break them.',
     ],
@@ -61,9 +62,9 @@ const PAGES: InstructionPage[] = [
     text: [
       'Every letter is worth Scrabble points, shown in the corner of the tile. Rare letters are worth more.',
       'A word scores the points of its letters. A wildcard is worth 0.',
-      'A square marked x2 or x3 multiplies the whole word. If a word covers several, they multiply together.',
+      'A square marked ×2 or ×3 multiplies the whole word. If a word covers several, they multiply together.',
     ],
-    examples: [{ rows: ['DOG.'], premium: ['.2..'], says: '(2 + 1 + 2) x 2' }],
+    examples: [{ rows: ['DOG.'], premium: ['.2..'], says: '(2 + 1 + 2) × 2' }],
   },
   {
     id: 'penalty',
@@ -92,12 +93,33 @@ const PAGES: InstructionPage[] = [
     ],
   },
   {
-    id: 'powerups',
-    title: 'SWITCHING AND POWERUPS',
+    id: 'switching',
+    title: 'SWITCH THE PIECE',
     text: [
-      'The Vowel, Consonant and Filler buttons change the falling piece. Once you leave a type you cannot go back to it for that piece, and the drop starts again from the top.',
-      'The next piece starts as the last type you chose.',
-      'Wildcard: the piece fits any letter. Peek: shows the letter after the next one. Freeze: stops the fall for a few seconds.',
+      'The buttons under the board show the next vowel, the next consonant and a filler. Press one to change the falling piece.',
+      'Once you leave a type you cannot go back to it for that piece, and the drop starts again from the top.',
+      'The next piece starts as the last type you chose, with every type open again.',
+    ],
+    examples: [],
+  },
+  {
+    id: 'reserve',
+    title: 'LOOK AHEAD AND RESERVE',
+    text: [
+      `The column on the right shows the next letters: ${LOOK_AHEAD} consonants on top and ${LOOK_AHEAD} vowels below. The lit one at the top of each group is the same letter as its button.`,
+      'Press Reserve to keep the falling piece for later. The next one of its kind falls instead. You can keep a letter, a filler or a wildcard that fell by itself.',
+      'Once a piece has landed, press the kept piece to swap it in. It must be placed: the other pieces are off until it lands.',
+    ],
+    examples: [],
+  },
+  {
+    id: 'powerups',
+    title: 'POWERUPS',
+    text: [
+      'Question mark: turns the piece into a wildcard, which fits any letter. Switch away and you get the use back.',
+      'Now and then a wildcard also falls by itself, as a vowel or a consonant. That one is free, and it can go in the reserve.',
+      'Snowflake: stops the fall for a few seconds.',
+      'The number beside the question mark and the snowflake is how many uses are left.',
       `Shovel: tap a tile to remove it for ${SHOVEL_COST} points. The tiles above fall.`,
     ],
     examples: [],
@@ -106,9 +128,10 @@ const PAGES: InstructionPage[] = [
     id: 'ending',
     title: 'ENDING THE GAME',
     text: [
-      'The game ends when no new piece can enter the board. Your best score is saved.',
+      'The game ends when no new piece can enter the board. Your best score is saved with its time: if two games score the same, the faster one wins.',
       'You can end it early with the Finish button (the flag). The empty spaces fill with free fillers, which close any open words so they score.',
-      'The pause button opens a menu: you can exit and continue the game later.',
+      'The pause button stops the clock and opens a menu: you can exit and continue the game later.',
+      'Daily gives everyone the same pieces and board for the day. Try as often as you like: your best result counts.',
     ],
     examples: [],
   },

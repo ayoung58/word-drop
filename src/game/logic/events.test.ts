@@ -148,12 +148,27 @@ describe('switch', () => {
   });
 });
 
+describe('reserve', () => {
+  it('is reported as a switch when a piece goes in, and when it comes out', () => {
+    const put = change(createGame(1), { type: 'reserve' });
+    expect(put.events).toEqual([{ type: 'switched' }]);
+    let s = put.after;
+    while (s.placed < 1) s = step(s, { type: 'drop' });
+    expect(change(s, { type: 'reserve' }).events).toEqual([{ type: 'switched' }]);
+  });
+
+  it('is not reported while the reserve is locked for this turn', () => {
+    const put = step(createGame(1), { type: 'reserve' });
+    expect(change(put, { type: 'reserve' }).events).toEqual([]);
+  });
+});
+
 describe('powerups', () => {
-  it.each(['wildcard', 'peek', 'freeze'] as const)('reports %s when a charge is used', (type) => {
+  it.each(['wildcard', 'freeze'] as const)('reports %s when a charge is used', (type) => {
     expect(change(createGame(1), { type }).events).toEqual([{ type: 'powerup' }]);
   });
 
-  it.each(['peek', 'freeze', 'wildcard'] as const)('does not report %s when there is no charge left', (type) => {
+  it.each(['freeze', 'wildcard'] as const)('does not report %s when there is no charge left', (type) => {
     const s = structuredClone(createGame(1));
     s.charges[type] = 0;
     expect(change(s, { type }).events).toEqual([]);

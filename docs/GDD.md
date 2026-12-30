@@ -1,6 +1,6 @@
 ﻿# Word Drop: Game Design and Build Plan
 
-*Working title. Updated November 2026. Written for a solo developer building with Cursor, targeting Android.*
+*Working title. Updated December 2026. Written for a solo developer building with Cursor, targeting Android.*
 
 ## 1. Pitch
 
@@ -9,14 +9,18 @@ Word Drop is a falling-letter puzzle where you build a crossword as you play. Ea
 ## 2. Design pillars
 
 - **Planning over reflexes.** Filler blocks let you build structure, so the best players think in layouts, not just letters.
-- **Every choice costs something.** Fillers cost points, the shovel costs points, and switching piece type is one-way.
+- **Every choice costs something.** Fillers take up space, the shovel costs points, switching piece type is one-way, and a piece taken from the reserve must be placed.
 - **Live feedback.** Valid words light up as you build them, so you always know where you stand.
 - **Short sessions.** A small board means a round lasts a few minutes, which suits mobile.
 
 ## 3. Core rules
 
-- **Grid:** 8 columns by 10 rows. One piece falls at a time. Move it left or right, or drop it faster.
+- **Grid:** 8 columns by 10 rows. One piece falls at a time. Move it left or right, or drop it faster, with the arrow buttons or by swiping on the board (one swipe is one cell).
 - **Piece type:** each new piece starts as the last type you chose (vowel, consonant or filler). Filler stays selected after it lands, the same way vowel and consonant do, until you switch. A wildcard does not count as a choice: the piece after it goes back to the previous type. You can switch type, but once you leave a type you cannot return to it for that piece. Switching restarts the drop from the top. After a piece lands, all types are available again for the next one.
+- **Look-ahead:** the next 5 consonants and the next 5 vowels are always shown in a column to the right of the board, consonants on top. Each group has a border and a label (CONS, VOWEL), and and its first letter is faintly lit: it is the same letter as on the button. The two pools have separate random sequences, so using a consonant never changes the coming vowels.
+- **Reserve:** one slot that holds a vowel, a consonant, a filler or a wildcard that fell from a bag. The Wildcard powerup cannot be stored, so choosing it means using the charge or switching away.
+  - *Storing:* the falling piece goes into the slot and the next piece of the same type starts from the top. Types already left stay locked. The stored piece cannot be used until a piece has landed.
+  - *Using:* the falling piece goes back to its queue and the stored piece falls from the top. It must be placed: no other piece button works until it lands. The slot is then empty, and the next piece goes back to the last type chosen.
 - **Fillers:** black blocks that act as walls, like the black squares in a crossword. A filler costs nothing for now. The cost is a setting (`FILLER_COST`; it was 1 before the first ten playtest games).
 - **Words:** a word counts only if it is a full run of letters bounded at both ends by the board edge or a filler block. MAYBE followed by a wall counts; MAYBEJ does not.
 - **Directions:** words read left to right and top to bottom. Both count.
@@ -30,22 +34,23 @@ Word Drop is a falling-letter puzzle where you build a crossword as you play. Ea
   ```
 
   Across, GEAR, MAYBE and BEE score. Down, GMB, EAE and RB cost their letters, AYE scores, and the lone E in column 5 is fine. With a minimum length of 2 instead, `BIT` over `OF.` scores IF and OF as words and penalises only BO.
-- **Scoring:** letters have Scrabble-style values, shown in the corner of each tile (0 for a wildcard) and as a small subscript on the next vowel and consonant. A premium square (x2 or x3) multiplies the score of any word that covers it, and several premiums in one word multiply together.
+- **Scoring:** letters have Scrabble-style values, shown in the corner of each tile (0 for a wildcard), including the tiles on the buttons and in the look-ahead. A premium square (x2 or x3) multiplies the score of any word that covers it, and several premiums in one word multiply together.
 - **Shovel total:** the main score shows only what is on the board. The shovel total is shown beside it in small text, for example `(shovel penalty: -5)` after one use, and is hidden until the shovel is used. The final score still takes it off.
 - **Premium squares on the board:** a letter on an x2 or x3 square takes that square's color as its fill, whether the letter is scored, pending or wrong. The word state still shows in the border (green for scored, red for a penalty). A wrong letter never gets the multiplier. yellow means a valid word that is not closed off yet; a red border marks letters in a run that is not a word and is costing points.
 - **End of game:** the game ends when no piece can enter the board. The final score is the sum of closed words, minus the letters of runs that are not words, minus filler and shovel costs.
-- **Letter frequency:** letters are drawn with the Scrabble tile frequencies: one pool for vowels (E is 12 chances in 43) and one for consonants (55 chances). Y is in both pools, one chance each. The Scrabble blank is not drawn, because the Wildcard powerup is the blank.
+- **Letter frequency:** letters are drawn with the Scrabble tile frequencies: one pool for vowels (E is 12 chances in 44) and one for consonants (56 chances). Y is in both pools, one chance each, and so is the blank. A blank falls as a wildcard worth 0, and costs no wildcard charge.
+- **Time:** the header shows how long the game has run. It starts at 0 for every new game or restart, stops in the pause menu and while a shovel tile is being chosen, and keeps running during Freeze. It is saved with an unfinished game, shown at the end and stored with the best score. On equal scores the faster time wins, in Classic and Daily, which is also how leaderboards will break ties.
 - **Speed:** pieces fall at one fixed speed (700 ms per row). The game does not speed up.
 - **Finish early:** the player can end a game before it is over. The falling piece is discarded and every empty cell is filled with a filler block, bottom row first, quickly. These fillers are free, and any word they close scores. The final score is saved if it beats the best. Restart (a new game from the header) never saves the old score.
 - **Pause:** a pause button freezes everything and opens a small menu: Resume, Exit to menu, End game (same as finish early), How to play, Tutorial, Sound and Motion. The board stays visible but faded, along with the score, and the Restart and Finish buttons are disabled until the menu is closed. Arming the shovel also pauses the game until a tile is tapped. Exiting to the menu saves the game so it can be continued (resuming starts paused).
-- **Tutorial:** eleven short interactive lessons on a real board (moving, switching, words and walls, a bad run that becomes pending and then scores, several bad runs, premium squares, the four powerups, finishing early). Only the button a step teaches works. It starts by itself the first time Classic is tapped, has a Skip button that counts as seen, can be replayed from Settings and the pause menu, and always returns to the main menu. It never changes the saved game, best score or settings.
+- **Tutorial:** eleven short interactive lessons on a real board (moving, switching, words and walls, a bad run that becomes pending and then scores, several bad runs, premium squares, looking ahead and the reserve, the three powerups, finishing early). Only the button a step teaches works. It starts by itself the first time Classic is tapped, has a Skip button that counts as seen, can be replayed from Settings and the pause menu, and always returns to the main menu. It never changes the saved game, best score or settings.
 
 ## 4. Powerups
 
 - **Wildcard:** the piece matches any letter. Switching away from it refunds the charge.
-- **Peek:** shows the letter after the next vowel and consonant for a few drops.
 - **Freeze:** stops gravity for a few seconds, but you can still move the piece.
 - **Shovel:** removes a placed tile for 5 points, and the tiles above it fall.
+- **Removed:** Peek, because the look-ahead is always on.
 - **Parked ideas:** bomb and swap, dropped because the shovel covers the need.
 
 ## 5. Modes
@@ -79,7 +84,7 @@ A playable build answers these faster than discussion does.
 
 ### MVP scope
 
-Classic mode and the Daily board; the wildcard, peek, freeze and shovel; a minimalist theme with light and dark modes; sound; a short first-run tutorial; a local best score and streak. No accounts, no ads.
+Classic mode and the Daily board; the wildcard, freeze and shovel; the look-ahead and reserve; a minimalist theme with light and dark modes; sound; a short first-run tutorial; a local best score and streak. No accounts, no ads.
 
 ### Four-week schedule
 
@@ -222,6 +227,8 @@ Common models are ads plus a one-time remove-ads purchase, cosmetic themes, rewa
 - Scope creep. Ship Classic and the Daily board first, and add modes later.
 
 ## 17. Cursor rules file
+
+*The live rules are in `.cursor/rules/word-drop.mdc`, which has changed since (look-ahead, reserve, game time, no Peek). The text below is the original starting point.*
 
 Save this as `.cursor/rules/word-drop.mdc` in the repo (Cursor’s project rules; check Cursor’s current docs if the format has changed). An `AGENTS.md` at the repo root with the same text also works. The rules keep Cursor from quietly changing decided design or breaking the core/rendering split.
 

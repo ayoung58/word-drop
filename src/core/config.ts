@@ -24,12 +24,12 @@ export const PENALTY_RULE: PenaltyRule = 'perRun';
 export const FILLER_COST = 0;
 export const SHOVEL_COST = 5;
 
-/** How many piece landings a peek lasts. */
-export const PEEK_DROPS = 3;
+/** How many letters of each kind the look-ahead column shows: the one on the button, then the ones after it. */
+export const LOOK_AHEAD = 5;
 /** How many gravity ticks a freeze skips. Time is counted in ticks, not milliseconds, so the core stays deterministic. */
 export const FREEZE_TICKS = 8;
 
-export const START_CHARGES: Charges = { wildcard: 2, peek: 2, freeze: 2 };
+export const START_CHARGES: Charges = { wildcard: 2, freeze: 2 };
 
 export const PREMIUM_X2_COUNT = 5;
 export const PREMIUM_X3_COUNT = 3;
@@ -44,11 +44,12 @@ export const FALL_INTERVAL_MS = 700;
  * Version of the GameState shape and of the rules that shape it. A game in progress is saved with this number
  * and is only resumed when it matches. Change it whenever GameState changes in a way an old save could not survive
  * (board size, new required fields). Optional fields like `freeFillers` do not need it.
+ * 2: the reserve, separate vowel and consonant sequences, and no more peek.
  */
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
-/** How many upcoming letters each pool keeps ready (used by the peek preview). */
-export const QUEUE_LENGTH = 4;
+/** How many upcoming letters each pool keeps ready: the one on the button, and the ones in the look-ahead. */
+export const QUEUE_LENGTH = LOOK_AHEAD + 1;
 
 // Letters ---------------------------------------------------------------------
 
@@ -61,7 +62,7 @@ export interface Tile {
 
 /**
  * The Scrabble tile set. Points and copies are the single source for both scoring and letter frequency.
- * '?' is the blank: worth 0, and never drawn at random, because the Wildcard powerup is the blank.
+ * '?' is the blank: a wildcard, worth 0. One of its two copies is in each bag, so it can also fall by itself.
  */
 export const TILE_SET: Readonly<Record<string, Tile>> = {
   '?': { points: 0, copies: 2 },
@@ -94,8 +95,8 @@ export const TILE_SET: Readonly<Record<string, Tile>> = {
 };
 
 const TRUE_VOWELS = 'AEIOU';
-/** Counts as a vowel and as a consonant: its copies are shared between the two pools. */
-const BOTH = 'Y';
+/** In both pools, with half the copies in each: Y, and the blank. */
+const BOTH = 'Y?';
 
 /** Points per letter, for lookups by letter. Derived from TILE_SET so the two can never disagree. */
 export const LETTER_VALUES: Readonly<Record<string, number>> = Object.fromEntries(Object.entries(TILE_SET).map(([letter, t]) => [letter, t.points]));
@@ -109,13 +110,12 @@ export function letterValue(letter: string): number {
 function makeBag(pool: 'vowel' | 'consonant'): string {
   let bag = '';
   for (const [letter, tile] of Object.entries(TILE_SET)) {
-    if (letter === '?') continue;
     const copies = BOTH.includes(letter) ? tile.copies / 2 : TRUE_VOWELS.includes(letter) === (pool === 'vowel') ? tile.copies : 0;
     bag += letter.repeat(copies);
   }
   return bag;
 }
 
-/** Letters are drawn from these bags. 43 vowels (E is 12 in 43) and 55 consonants; Y is in both. */
+/** Letters are drawn from these bags. 44 vowels (E is 12 in 44) and 56 consonants; Y and the blank are in both. */
 export const VOWEL_BAG = makeBag('vowel');
 export const CONSONANT_BAG = makeBag('consonant');

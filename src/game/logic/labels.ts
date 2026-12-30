@@ -1,27 +1,44 @@
 // What the screen shows, decided in plain functions with no Phaser, so Vitest can check it.
 // The Phaser views (Buttons, BoardView) only draw what these return.
-import { letterValue } from '../../core/config';
-import type { PoolPreview } from '../../core/pieces';
-import type { BadRun, Charges, WordHit } from '../../core/types';
+import { letterValue, LOOK_AHEAD } from '../../core/config';
+import { buttonPreview } from '../../core/pieces';
+import type { BadRun, GameState, LetterType, PieceKind, WordHit } from '../../core/types';
 
-export interface PoolLetter {
+export type PieceFace = 'letter' | 'wildcard' | 'filler';
+
+/**
+ * How a piece is drawn. A wildcard that fell from a bag is a vowel or consonant to the rules (it can be switched and
+ * reserved like one), but the player must see that it is a wildcard, so the letter decides and not the kind.
+ */
+export function pieceFace(kind: PieceKind, letter: string | null): PieceFace {
+  if (kind === 'filler') return 'filler';
+  return kind === 'wildcard' || letter === '?' ? 'wildcard' : 'letter';
+}
+
+/** A small picture of a piece, for the buttons and the look-ahead column. */
+export interface BlockPicture {
+  face: PieceFace;
   letter: string;
-  points: number;
+  /** Null where a number would say nothing: a filler has no letter, and a wildcard is worth 0. */
+  points: number | null;
 }
 
-/** Letters on a Vowel or Consonant button: the next one, and the one after it while peek is on. Each carries its points. */
-export function poolLetters(preview: PoolPreview, peeking: boolean): PoolLetter[] {
-  return (peeking ? [preview.now, preview.then] : [preview.now]).filter((l) => l !== '').map((letter) => ({ letter, points: letterValue(letter) }));
+export function blockPicture(kind: PieceKind, letter: string | null): BlockPicture {
+  const face = pieceFace(kind, letter);
+  if (face === 'filler') return { face, letter: '', points: null };
+  if (face === 'wildcard') return { face, letter: '?', points: null };
+  return { face, letter: letter ?? '', points: letterValue(letter ?? '') };
 }
 
-/** Captions of the three counted powerups. The remaining amount is in parentheses. */
-export function powerupCaptions(charges: Charges): Record<keyof Charges, string> {
-  return { wildcard: `Wildcard (${charges.wildcard})`, peek: `Peek (${charges.peek})`, freeze: `Freeze (${charges.freeze})` };
+/** The look-ahead column: for each kind, the letter on its button (lit, because it comes first), then the ones after it. */
+export function lookAhead(state: GameState): Record<LetterType, BlockPicture[]> {
+  const preview = buttonPreview(state);
+  const column = (type: LetterType): BlockPicture[] => [preview[type].now, ...preview[type].upcoming].slice(0, LOOK_AHEAD).map((letter) => blockPicture(type, letter));
+  return { vowel: column('vowel'), consonant: column('consonant') };
 }
 
-export function fillerCaption(cost: number): string {
-  return cost > 0 ? `\u2212${cost}` : 'free';
-}
+/** How many uses a powerup has left, e.g. "x2" with a real times sign. */
+export const chargesLeft = (n: number): string => `\u00d7${n}`;
 
 export type WordMark = 'scored' | 'open';
 

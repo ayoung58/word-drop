@@ -33,12 +33,15 @@ If it does not load, allow Node.js through the Windows firewall for private netw
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Move | Left / right buttons | Arrow keys |
-| Drop | Down button (hold to repeat) | Down arrow or Space |
+| Move | Swipe left / right on the board, or the left / right buttons | Arrow keys |
+| Drop | Swipe down, or the down button (hold to repeat) | Down arrow or Space |
 | Switch piece type | Vowel / consonant / filler buttons | Q / W / E |
-| Powerups | Wildcard, peek, freeze | 1 / 2 / 3 |
-| Shovel | Shovel button, then tap a tile | 4 |
+| Reserve | Reserve button: stores the falling piece, or brings back the stored one | R |
+| Powerups | Wildcard, freeze | 1 / 2 |
+| Shovel | Shovel button, then tap a tile | 3 |
 | Pause | Pause button | P or Esc |
+
+Swiping also works with a mouse: hold the button and drag. One swipe moves the piece one cell.
 
 ## How the code is organised
 
@@ -75,6 +78,6 @@ licence notices of all word lists.
 
 ## Not done yet
 
-These are planned in later milestones, see the roadmap: menu and settings, daily challenge, a
-bundled font, a real icon, store builds with Capacitor (Android and iOS), and different board
-sizes. A project licence has not been chosen yet.
+These are planned in later milestones, see the roadmap: a light theme, a final icon, online
+leaderboards, store builds with Capacitor (Android and iOS), and different board sizes. A project
+licence has not been chosen yet.

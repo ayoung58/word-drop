@@ -37,15 +37,15 @@ describe('replaying a game', () => {
   it('is stable across code changes (golden game)', () => {
     // These numbers were recorded from a known-good run. If this test fails after a change you
     // meant to make (letter bags, rng, piece rules, scoring), check the change was intended, then
-    // update the numbers (last updated in M1: Scrabble letter frequencies, bad-run penalties, free fillers).
+    // update the numbers (last updated for the reserve, one wildcard per bag, and a separate letter sequence per bag).
     // If you did not mean to change game behaviour, you broke determinism.
-    expect(fingerprint(createGame(2026))).toBe(2322213734);
+    expect(fingerprint(createGame(2026))).toBe(3144148637);
     const end = replay(createGame(2026), actions);
-    expect(end.placed).toBe(104);
+    expect(end.placed).toBe(105);
     expect(end.over).toBe(false);
-    expect(end.spent).toBe(205);
-    expect(evaluate(end, dict).score).toBe(-387);
-    expect(fingerprint(end)).toBe(1973738379);
+    expect(end.spent).toBe(200);
+    expect(evaluate(end, dict).score).toBe(-319);
+    expect(fingerprint(end)).toBe(843272644);
   });
 
   it('gives each calendar date its own, repeatable board', () => {

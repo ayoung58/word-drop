@@ -1,6 +1,6 @@
 # Word Drop: Project Status and Roadmap
 
-*Written 23 November 2026, after the "prototype V1" commit. Updated 25 November 2026 after the M0 code work, after the first ten playtest games (M1 feedback, section 2.8), and again after M2 (the screen logic moved out of Phaser, section 2.3). This is the engineering status and plan. The game design itself lives in `docs/GDD.md` (the GDD). How the code is structured lives in `docs/CODE_STRUCTURE.md`. The project rules live in `.cursor/rules/word-drop.mdc`. Credits and licences are in `CREDITS.md`.*
+*Written 23 November 2026, after the "prototype V1" commit. Updated 25 November 2026 after the M0 code work, after the first ten playtest games (M1 feedback, section 2.8), and again after M2 (the screen logic moved out of Phaser, section 2.3). Updated 29 December 2026 for the look-ahead, reserve, clock and swiping (section 2.9). This is the engineering status and plan. The game design itself lives in `docs/GDD.md` (the GDD). How the code is structured lives in `docs/CODE_STRUCTURE.md`. The project rules live in `.cursor/rules/word-drop.mdc`. Credits and licences are in `CREDITS.md`.*
 
 *Update this file at the end of each milestone: tick things off, move finished items into section 2, and add new findings to section 4.*
 
@@ -21,15 +21,15 @@
 
 | Area | Status |
 | --- | --- |
-| Game rules (`src/core`) | Done and tested (minimum word length 3, bad-run penalties, Scrabble letter frequencies, free fillers, fixed fall speed). Missing: game modes (Daily, Limited pool). |
-| Playable screen (Phaser) | Done as a first version: board, touch buttons, powerups, pause, shovel, game over, animations, sound. Checked by hand in a desktop browser only, not yet on the S23. |
+| Game rules (`src/core`) | Done and tested (minimum word length 3, bad-run penalties, Scrabble letter frequencies, free fillers, fixed fall speed, look-ahead, reserve), for Classic and Daily. Missing: Limited pool mode. |
+| Playable screen (Phaser) | Done as a first version: board, touch buttons, swiping, look-ahead, reserve, game clock, powerups, pause, shovel, game over, animations, sound. Checked by hand in a desktop browser only, not yet on the S23. |
 | Word list | **Added** (`enable.txt` plus two spare lists, all identical to upstream). Loads and filters correctly in tests (about 80,600 words of 3 to 8 letters). Not yet played with by hand, which is M1. |
-| Quality gates | TypeScript `strict` on, 331 tests in 17 files (including architecture guards and screen-logic tests), CI workflow written (needs your first push to run). |
-| Saved data | Best score, settings (sound, reduced motion) and one saved game per mode are saved through `src/storage`. The streak is only a data shape, with no logic yet (M4.3). |
+| Quality gates | TypeScript `strict` on, 764 tests in 39 files (including architecture guards and screen-logic tests), CI workflow on every push to `main` and every pull request. |
+| Saved data | Best score with its time, settings (sound, reduced motion), the Daily result and streak, and one saved game per mode are saved through `src/storage`. |
 | Menu, settings, instructions | **Done in M4.1** (493 tests in 24 files): menu, Continue / New game popup, text instructions with example boards, settings, pause menu, finish early, autosave. |
 | Guided tutorial | **Code done in M4.2** (11 interactive lessons, forced controls, skippable, replayable from Settings and the pause menu). Waiting for your review and your own edits to the lessons. |
-| Daily mode, streak | Not started (M4.3). Daily is shown on the menu as "Coming soon". |
-| Web deployment, installable web app | Not started. |
+| Daily mode, streak | **Code done in M4.3**: one seeded board a day, any number of tries, the best result kept, a streak and share text. |
+| Web deployment, installable web app | **Code done in M5** (manifest, service worker, icons, self-hosted font). Hosting is your step. |
 | Android (Capacitor, cloud build, Play) | Not started. |
 | Automated tests for the screen code | **Done in M2.** Pause, shovel, restart, gravity timing and game over are plain code in `src/game/logic/` with tests. The Phaser files only draw. |
 
@@ -63,9 +63,11 @@ Which file draws or decides each part of the screen is in [CODE_STRUCTURE.md](CO
 | --- | --- | --- |
 | Move left / right | Left / Right buttons (hold to repeat) | Left / Right arrows |
 | Soft drop | Down button (hold to repeat) | Down arrow or Space |
+| Move or drop one cell | Swipe left, right or down on the board (a mouse drag works too) | none |
 | Switch to vowel / consonant / filler | Three buttons | Q / W / E |
-| Wildcard, Peek, Freeze | Powerup buttons | 1 / 2 / 3 |
-| Shovel | Shovel button, then tap a tile | 4, then tap a tile |
+| Reserve (store or use a piece) | Reserve button | R |
+| Wildcard, Freeze | Powerup buttons | 1 / 2 |
+| Shovel | Shovel button, then tap a tile | 3, then tap a tile |
 | Pause | Pause button | P or Esc |
 | Restart (not saved to best) | Restart button, twice within 2 seconds | none |
 | Finish early (fills the board, saves best) | Flag button, twice within 2 seconds, or End game in the pause menu | none |
@@ -95,7 +97,7 @@ Six synthesized effects: land (soft thunk), score (rising chime, one note more f
 
 ### 2.6 Tests
 
-331 tests in 17 files, all passing (about 4 seconds). Run with `npm test`.
+764 tests in 39 files, all passing. Run with `npm test`. The table lists the first test files; the later ones also sit beside the file they cover.
 
 | File | Covers |
 | --- | --- |
@@ -104,9 +106,9 @@ Six synthesized effects: land (soft thunk), score (rising chime, one note more f
 | `core/invariants.test.ts` | Random games: many seeds, hundreds of random actions each, checking the board and state rules after every step, plus games played until the board is full. |
 | `core/replay.test.ts` | Same seed and actions give the same state, JSON round trip, a golden game that fails if any rule changes by accident. (`core/testkit.ts` builds the random action lists.) |
 | `architecture.test.ts` | The rules file as tests: core is pure, colours only in `theme.ts`, `localStorage` only in `src/storage`, no `any`. |
-| `game/logic/labels.test.ts` | The screen decisions in `labels.ts`: subscript letters, parentheses, "free", which letters are marked, tile fill color (premium wins), shovel caption. |
+| `game/logic/labels.test.ts` | The screen decisions in `labels.ts`: the block pictures, the look-ahead lists, the counts, which letters are marked, tile fill color (premium wins), shovel caption. |
 | `game/logic/events.test.ts` | `describeChange`: a landing only when `placed` goes up, a word only when newly closed, the chime length, shovel, switch and powerup events, nothing for an invalid action. |
-| `game/logic/controls.test.ts` | `controlStates` (left-behind types, wildcard rules, peek and freeze active, peek's extra letter, armed shovel, no piece disables everything) and the command and key tables. |
+| `game/logic/controls.test.ts` | `controlStates` (left-behind types, wildcard rules, the reserve, freeze active, armed shovel, no piece disables everything) and the command and key tables. |
 | `game/logic/session.test.ts` | `PlaySession`: gravity interval and no speed-up, timer reset on switch and landing, pause, shovel, restart, status text, game over with a fake store, and the instant Game Over investigation (section 4.3). |
 | `ui/theme.test.ts` | `cellAtPoint` and `cellCenter` for every cell, gaps and outside the board, 44 px touch targets, and the layout fitting in 640 px without overlap. |
 | `storage/storage.test.ts` | `load` and `save` with a fake `localStorage`: defaults, corrupted JSON, older saves, a fresh object per load, round trip. |
@@ -144,27 +146,44 @@ How the penalty works, as built:
 
 The score is now: words, minus bad-run penalties, minus filler costs, minus shovel costs. `evaluate()` returns `badRuns` and `penaltyPoints` next to `words` and `wordPoints`.
 
+*Changed later, see section 2.9: the "free" label, the parentheses, Peek and the missing blank.*
+
 **Tests changed:** the filler-cost, `fallIntervalMs` and old bag tests were replaced. Two scoring tests were rewritten, because a two-letter word or a MAYBEJ run is now penalised instead of ignored. The golden game in `replay.test.ts` was re-recorded on purpose. New tests cover the tile table, bag counts, `pickChar` frequencies, filler memory, the penalty rules, both examples, and the screen decisions in `labels.test.ts`.
+
+### 2.9 Look-ahead, reserve, clock and swiping (December 2026)
+
+- [x] **Swipe.** One swipe on the board moves the piece one cell left, right or down, by touch or mouse. The arrow buttons and keys stay. No swipe starts while the shovel is armed, so a sliding finger cannot move the piece while digging.
+- [x] **Look-ahead always on.** 5 consonants and 5 vowels in a column beside the board, each group bordered and labelled, with its first letter (the one on the button) faintly lit. Peek is gone. The two pools now have separate random sequences, because otherwise using a consonant would change the vowels already on show.
+- [x] **Cleaner buttons.** Vowel, consonant, filler, wildcard and reserve show a small block; freeze and shovel show icons drawn in code. Counts read `×2`, and the shovel reads `−5`.
+- [x] **Reserve.** The rules are in GDD section 3.
+- [x] **Blanks fall as pieces.** One in each bag (settles decision 14). A blank can be stored in the reserve; the Wildcard powerup cannot.
+- [x] **Game time.** On its own strip under the score, clear of the status text and the shovel total. Shown on Game Over and stored with the best score. A faster time wins a tie, in Classic and Daily.
+
+Notes for later:
+
+- `STATE_VERSION` is now 2, so a game in progress from before this change cannot be continued. Best scores, streaks and settings are kept. A best score saved before the clock existed has no time and counts as the slowest.
+- The Daily letters for a given date differ from the old version's, because of the separate sequences and the blanks.
+- The time is measured by the session on the player's device. A server can replay the moves to check a score, but not the time, so a leaderboard that breaks ties on time needs its own check (for example, server start and end times).
 
 ---
 
 ## 3. MVP checklist against the GDD
 
-The GDD's MVP scope is: Classic and Daily board; the four powerups; light and dark themes; sound; first-run tutorial; local best score and streak; no accounts, no ads.
+The GDD's MVP scope is: Classic and Daily board; the three powerups; the look-ahead and reserve; light and dark themes; sound; first-run tutorial; local best score and streak; no accounts, no ads.
 
 | MVP item | Status | Milestone |
 | --- | --- | --- |
 | Classic mode | Done, word list in place, needs hand play (M1) | M1 |
-| Daily board (same seed and premium layout for everyone) | Core has `dailySeed`. No mode, no menu, no UI. | M4 |
-| Wildcard, peek, freeze, shovel | Done | M3 (tuning) |
+| Daily board (same seed and premium layout for everyone) | Done | M4.3 |
+| Wildcard, freeze, shovel; look-ahead and reserve | Done | M3 (tuning) |
 | Night Grid theme (dark) | Done | |
 | Light theme | Not started | M5 |
 | Sound | Effects done. No mute, not tested on a phone. | M3, M5 |
-| First-run tutorial | Not started | M5 |
+| First-run tutorial | Done, needs your review | M4.2 |
 | Local best score | Done | |
-| Local streak | Not started (fields exist, no logic) | M4 |
+| Local streak | Done | M4.3 |
 | Pause, game over, restart | Done | |
-| Installable web app (home screen) | Not started | M6 |
+| Installable web app (home screen) | Code done, needs a host | M5 |
 | Free host link, itch.io page | Not started | M6 |
 | Android build, Play closed test | Not started | M7 |
 
@@ -213,14 +232,12 @@ None open. Both items below were resolved in M0:
 | Bundle size | Low | The built JavaScript is about 1.4 MB (Phaser). Fine for now. Revisit before the itch.io and portal releases. |
 | Shovel when you are below 5 points | Low | Currently always allowed (score can go negative). This is an open GDD question. |
 | Core README is slightly stale | Low | First lines talk about unzipping files. Trim when writing the project README. |
-| `peek` display | Low | Shows "E . A" on the pool buttons. Check on the phone that it is readable. |
+| Look-ahead letters | Low | The blocks in the column are smaller than the board tiles. Check on the phone that they are readable. |
 
 ### 4.4 Rules still not implemented in the product
 
-- Daily board mode and streak logic.
 - Limited pool mode (GDD section 5, listed as a possible mode, not MVP).
 - Light theme and a theme switch.
-- Mute and other settings.
 
 ---
 
@@ -238,7 +255,7 @@ You asked to rely on Vitest rather than the browser. That works well for core, a
    - Fake browser storage: use `vi.stubGlobal('localStorage', ...)` instead of adding `jsdom`.
    - Random testing: use core's own seeded `createRng`, not a library.
 
-### 5.2 What exists (331 tests, 17 files)
+### 5.2 What exists
 
 See section 2.6 for the file-by-file list. Done in M0: `board`, `pieces`, `config`, `replay` and `invariants` tests, the architecture guards, the extra scoring and words tests, and the word list test.
 
@@ -393,8 +410,8 @@ ANSWERS:
   - Sharpness on high-density screens (render the canvas at 2x or 3x).
   - Use of the extra height on tall phones.
   - Touch comfort: button sizes, hold-to-repeat timings, accidental restart.
-  - Tuning: `FALL_INTERVAL_MS`, starting charges, peek and freeze lengths, filler and shovel costs (all in `config.ts`, with test updates).
-  - Optional: tap-a-column or swipe controls (GDD section 12).
+  - Tuning: `FALL_INTERVAL_MS`, starting charges, freeze length, look-ahead length, filler and shovel costs (all in `config.ts`, with test updates).
+  - Optional: tap-a-column controls (GDD section 12). Swiping is done, see section 2.9.
   - Performance check on the phone.
 - **Done when:** you are happy playing a full game on the phone and the tuning values are agreed.
 
@@ -446,7 +463,7 @@ Decisions you made: interactive mini-boards with a few lessons each; forced cont
   - **Sound and motion settings apply in the tutorial.** With reduced motion the focus ring does not pulse and tiles do not bump.
   - **Board animations and sounds are shared** (`views/feedback.ts`), so a landing or a scored word looks and sounds the same in the game and the tutorial.
 
-**M4.3: extra modes and daily**
+**M4.3: extra modes and daily.** **Status: code done (28 November 2026).** As built: a Daily can be tried any number of times, the best result of the day is kept, a try counts once its first piece has landed, the streak counts when a Daily is finished, and "today" is the player's local date. Original brief:
   - Mode parameter for `createGame(seed, mode)` in core (tests first). Daily uses `dailySeed(date)` with the date passed in by the view, so core stays free of clocks.
   - Daily rules: one result per day, same board for everyone, "already played today" state, share text.
   - Streak logic in `src/storage` (consecutive days played, resets after a missed day), with tests for month and year boundaries and time zones.
@@ -514,7 +531,7 @@ E*
 EE, adding E at the star gives -8 (-2 for each word)
 Case 2: same scenario, but only -4, since it just totals the score of all red letters. 
 - What happens if top is reached, and a letter is dropped on the right? Will never be able to get it to the left? How does the code decide which side to drop it, or does user get to choose?
-- New feature: a "reserve" for either vowel or consonant. Pressing reserve and switching puts reserve back (and locks reserve option). If reserve empty, then pressing it adds active block to it. If reserve is not empty, swaps active with reserve (needs to lock the latest active vowel/consonant that was used)
+- (DONE, with different rules, see section 2.9.) New feature: a "reserve" for either vowel or consonant. Pressing reserve and switching puts reserve back (and locks reserve option). If reserve empty, then pressing it adds active block to it. If reserve is not empty, swaps active with reserve (needs to lock the latest active vowel/consonant that was used)
 - **Leaderboards:** start with the Daily board. Needs a small backend (Supabase or Firebase).
 - **Different board sizes** can select from the menu.
 - **Score verification:** the player submits the seed and the action list, and a server function replays it through `step`. The replay tests from section 5.3 are the foundation for this.
@@ -541,12 +558,12 @@ M0 and M1 are one or two sessions each. M2 is one or two sessions. M3 depends on
 | 4 | Should the board stay visible while paused (current), or be hidden to prevent planning during a pause? (Built and tested as visible. Changing it is now a one-line change in `Play.ts` plus a test.) | M2 review |
 | 5 | Shovel: allow it below 5 points (current), or lock it until you have enough? Should tiles above fall (current) or leave a gap? | M3 |
 | 6 | Is Night Grid the final palette? Do you want a light variant derived from it? | M5 |
-| 7 | Daily rules: practice replays, streak counted on play or finish, and which date defines "today"? | M4 |
+| 7 | ~~Daily rules~~ **Decided:** any number of tries with the best result kept, the streak counts on finishing, and "today" is the player's local date. | done |
 | 8 | Which host: Cloudflare Pages, Netlify, Vercel or GitHub Pages? | M6 |
 | 9 | Game name: has a trademark and store search been done? | before M6 |
 | 10 | App identifier for Android (for example `com.yourname.worddrop`) and developer account name. | M7 |
 | 13 | Penalty for open runs: two letters side by side cost points at once, even while you are still building a word (this is how it is built now, as you described it). Keep, or only penalise a run once it is closed off by a wall or filler? Decide after phone play. | M3 |
-| 14 | The Scrabble blank is not drawn at random, because the Wildcard powerup is the blank. Should blanks also fall as pieces? | M3 |
+| 14 | ~~Should blanks also fall as pieces?~~ **Decided: yes, one in each bag.** | done |
 | 11 | Approval to add dependencies when needed: Capacitor (M7). Optional: `vite-plugin-pwa` (M6), ESLint and Prettier (any time), Playwright (browser test). | as needed |
 
 ---
@@ -571,7 +588,7 @@ The living map is [CODE_STRUCTURE.md](CODE_STRUCTURE.md). This appendix no longe
 1. Does the page fill the screen without scrolling, zooming or pull-to-refresh?
 2. Is the text and are the tiles sharp? Are the empty bands above and below acceptable?
 3. Can your thumb hit Left, Down and Right reliably? Does holding repeat at a comfortable speed?
-4. Do two fingers work (hold Right, tap Filler)?
+4. Do two fingers work (hold Right, tap Filler)? Does a swipe always move exactly one cell, and never by accident?
 5. Is any button too small or too close to another? Did you ever restart by accident?
 6. Do sounds play after the first touch? Is the landing sound pleasant after 50 repeats? Is the chime clear?
 7. Is the piece speed fair at the start, after 20 pieces and after 50?

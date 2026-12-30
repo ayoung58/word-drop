@@ -19,7 +19,7 @@ export function randomActions(seed: number, count: number): Action[] {
     else if (n < 15) actions.push({ type: 'moveLeft' });
     else if (n < 18) actions.push({ type: 'moveRight' });
     else if (n < 21) actions.push({ type: 'switch', to: SWITCH_TARGETS[nextInt(rng, SWITCH_TARGETS.length)] ?? 'vowel' });
-    else if (n === 21) actions.push({ type: ['wildcard', 'peek', 'freeze'][nextInt(rng, 3)] as 'wildcard' | 'peek' | 'freeze' });
+    else if (n === 21) actions.push({ type: (['wildcard', 'reserve', 'freeze'] as const)[nextInt(rng, 3)] ?? 'reserve' });
     else actions.push({ type: 'shovel', row: nextInt(rng, BOARD_H), col: nextInt(rng, BOARD_W) });
   }
   return actions;

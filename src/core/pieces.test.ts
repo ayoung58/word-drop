@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONSONANT_BAG, QUEUE_LENGTH, VOWEL_BAG } from './config';
+import { CONSONANT_BAG, LOOK_AHEAD, QUEUE_LENGTH, VOWEL_BAG } from './config';
 import { createGame } from './game';
 import { buttonPreview, refillQueues, setPieceKind } from './pieces';
 import type { GameState, Piece } from './types';
@@ -61,6 +61,10 @@ describe('setPieceKind', () => {
   it('gives a wildcard "?" and never returns it to a queue', () => {
     const s = createGame(7);
     const p = pieceOf(s);
+    // Known letters: a real queue may hold a wildcard that came from the bag.
+    p.letter = 'A';
+    s.vowelQueue = [...'EIOUAE'];
+    s.consonantQueue = [...'BCDFGH'];
     setPieceKind(s, p, 'wildcard');
     expect(p.letter).toBe('?');
     expect(s.lastType).toBe('vowel'); // a wildcard is a powerup, not a type the next piece should copy
@@ -82,16 +86,16 @@ describe('buttonPreview', () => {
   it('for a vowel piece: the vowel button shows the piece, then the queue', () => {
     const s = createGame(11);
     const p = buttonPreview(s);
-    expect(p.vowel).toEqual({ now: pieceOf(s).letter, then: s.vowelQueue[0] });
-    expect(p.consonant).toEqual({ now: s.consonantQueue[0], then: s.consonantQueue[1] });
+    expect(p.vowel).toEqual({ now: pieceOf(s).letter, upcoming: s.vowelQueue.slice(0, LOOK_AHEAD) });
+    expect(p.consonant).toEqual({ now: s.consonantQueue[0], upcoming: s.consonantQueue.slice(1, LOOK_AHEAD + 1) });
   });
 
   it('for a consonant piece: the consonant button shows the piece', () => {
     const s = createGame(11);
     setPieceKind(s, pieceOf(s), 'consonant');
     const p = buttonPreview(s);
-    expect(p.consonant).toEqual({ now: pieceOf(s).letter, then: s.consonantQueue[0] });
-    expect(p.vowel).toEqual({ now: s.vowelQueue[0], then: s.vowelQueue[1] });
+    expect(p.consonant).toEqual({ now: pieceOf(s).letter, upcoming: s.consonantQueue.slice(0, LOOK_AHEAD) });
+    expect(p.vowel).toEqual({ now: s.vowelQueue[0], upcoming: s.vowelQueue.slice(1, LOOK_AHEAD + 1) });
   });
 
   it('for a filler or wildcard piece: both buttons show their queues', () => {
@@ -99,8 +103,19 @@ describe('buttonPreview', () => {
       const s = createGame(11);
       setPieceKind(s, pieceOf(s), kind);
       const p = buttonPreview(s);
-      expect(p.vowel).toEqual({ now: s.vowelQueue[0], then: s.vowelQueue[1] });
-      expect(p.consonant).toEqual({ now: s.consonantQueue[0], then: s.consonantQueue[1] });
+      expect(p.vowel).toEqual({ now: s.vowelQueue[0], upcoming: s.vowelQueue.slice(1, LOOK_AHEAD + 1) });
+      expect(p.consonant).toEqual({ now: s.consonantQueue[0], upcoming: s.consonantQueue.slice(1, LOOK_AHEAD + 1) });
+    }
+  });
+
+  it('always has five letters to look ahead to, for both kinds, whatever is falling', () => {
+    for (const kind of ['vowel', 'consonant', 'filler', 'wildcard'] as const) {
+      const s = createGame(11);
+      setPieceKind(s, pieceOf(s), kind);
+      const p = buttonPreview(s);
+      expect(LOOK_AHEAD).toBe(5);
+      expect(p.vowel.upcoming, kind).toHaveLength(5);
+      expect(p.consonant.upcoming, kind).toHaveLength(5);
     }
   });
 

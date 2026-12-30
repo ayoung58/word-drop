@@ -1,12 +1,12 @@
 import type Phaser from 'phaser';
 import { BUTTON_COMMANDS } from '../logic/controls';
 import type { Command, ControlId, ControlState } from '../logic/controls';
-import type { PoolLetter } from '../logic/labels';
-import { BUTTON_ROWS, EDGE, hex, HOLD_REPEAT, PALETTE, POINTS_SIZE, RADIUS } from '../../ui/theme';
-import type { Rect } from '../../ui/theme';
+import { BLOCK, BUTTON_ROWS, EDGE, hex, HOLD_REPEAT, PALETTE, RADIUS } from '../../ui/theme';
+import type { BlockSize, Rect } from '../../ui/theme';
+import { BlockView } from './BlockView';
 import { makeLabel } from './text';
 
-export type IconName = 'pause' | 'restart' | 'finish' | 'settings' | 'left' | 'right' | 'down';
+export type IconName = 'pause' | 'restart' | 'finish' | 'settings' | 'left' | 'right' | 'down' | 'freeze' | 'shovel';
 
 export interface ButtonOptions {
   /** Top-left corner and size, in canvas pixels. Keep both sides at least 44 px (touch rule). */
@@ -16,6 +16,8 @@ export interface ButtonOptions {
   h: number;
   onPress: () => void;
   icon?: IconName;
+  /** Size of the piece picture, for a button that can show one (`block` in its state). */
+  block?: BlockSize;
   /** Text size when the button has a single line of text. Defaults to 12. */
   labelSize?: number;
   /** Text size of the second line (ottom). Defaults to 21, the size of the piece letters; menus use a small note. */
@@ -33,11 +35,9 @@ export interface ButtonOptions {
 /** What a button shows. Decided in logic/controls.ts; the button only draws it. */
 export type ButtonState = ControlState;
 
-/** Most letters a pool button shows at once: the next one, and the one after it while peek is on. */
-const MAX_POOL_LETTERS = 2;
-/** Gap between a letter and its subscript, and around the dot between two letters. */
-const SUB_GAP = 2;
-const DOT_GAP = 7;
+/** Gap between a picture or icon and the note beside it, and the width an icon takes up in that sum. */
+const NOTE_GAP = 8;
+const ICON_W = 22;
 
 /** A tappable button that reacts on touch-down (a falling-piece game cannot wait for the finger to lift). */
 export class Button {
@@ -45,10 +45,10 @@ export class Button {
   private readonly face: Phaser.GameObjects.Graphics;
   private readonly topText: Phaser.GameObjects.Text;
   private readonly bottomText: Phaser.GameObjects.Text;
-  /** Pre-made pieces for a pool button: a big letter and a small subscript per letter, and the dot between them. */
-  private readonly poolLetters: Phaser.GameObjects.Text[] = [];
-  private readonly poolSubs: Phaser.GameObjects.Text[] = [];
-  private readonly poolDot: Phaser.GameObjects.Text;
+  private readonly noteText: Phaser.GameObjects.Text;
+  private readonly hintText: Phaser.GameObjects.Text;
+  private readonly icon: Phaser.GameObjects.Graphics | null;
+  private readonly block: BlockView | null;
   private state: ButtonState = {};
   private pressed = false;
   private delayTimer: Phaser.Time.TimerEvent | null = null;
@@ -62,13 +62,13 @@ export class Button {
     this.face = scene.add.graphics();
     this.topText = makeLabel(scene, 0, 0, '', { size: o.labelSize ?? 12, weight: 600 });
     this.bottomText = makeLabel(scene, 0, 0, '', { size: o.bottomSize ?? 21, weight: o.bottomSize ? 600 : undefined });
-    for (let i = 0; i < MAX_POOL_LETTERS; i++) {
-      this.poolLetters.push(makeLabel(scene, 0, 0, '', { size: 21 }).setOrigin(0, 0.5));
-      this.poolSubs.push(makeLabel(scene, 0, 0, '', { size: POINTS_SIZE.button, weight: 600 }).setOrigin(0, 0.5).setAlpha(0.75));
-    }
-    this.poolDot = makeLabel(scene, 0, 0, '\u00b7', { size: 21 }).setOrigin(0, 0.5);
-    const parts: Phaser.GameObjects.GameObject[] = [this.face, this.topText, this.bottomText, ...this.poolLetters, ...this.poolSubs, this.poolDot];
-    if (o.icon) parts.push(this.makeIcon(o.icon));
+    this.noteText = makeLabel(scene, 0, 0, '', { size: 16, weight: 600 }).setOrigin(0, 0.5);
+    this.hintText = makeLabel(scene, 0, 0, '', { size: 13, weight: 600, color: PALETTE.hint });
+    this.icon = o.icon ? this.makeIcon(o.icon) : null;
+    this.block = o.block ? new BlockView(scene, 0, 0, o.block) : null;
+    const parts: Phaser.GameObjects.GameObject[] = [this.face, this.topText, this.bottomText, this.noteText, this.hintText];
+    if (this.icon) parts.push(this.icon);
+    if (this.block) parts.push(this.block.root);
     this.root = scene.add.container(o.x + o.w / 2, o.y + o.h / 2, parts);
     this.root.setSize(o.w, o.h).setInteractive({ useHandCursor: true });
     this.root.on('pointerdown', () => this.press());
@@ -133,40 +133,25 @@ export class Button {
     this.face.lineStyle(width, hex(this.state.on ? PALETTE.accent : PALETTE.line));
     this.face.strokeRoundedRect(-w / 2 + width / 2, -h / 2 + drop + width / 2, w - width, h - width, RADIUS);
 
-    const { top, bottom, pool } = this.state;
-    const twoLines = top !== undefined && (bottom !== undefined || pool !== undefined);
+    const { top, bottom, hint } = this.state;
+    const twoLines = top !== undefined && bottom !== undefined;
     this.topText.setText(top ?? '').setY((twoLines ? -h / 2 + 14 : 0) + drop);
-    this.bottomText.setText(pool ? '' : (bottom ?? '')).setY(h / 2 - 17 + drop);
-    this.layoutPool(pool ?? [], h / 2 - 17 + drop);
+    this.bottomText.setText(bottom ?? '').setY(h / 2 - 17 + drop);
+    this.hintText.setText(hint ?? '').setY(drop);
+    this.layoutPicture(drop);
     this.root.setAlpha(this.state.disabled ? 0.4 : 1);
   }
 
-  /** Lays out "E1 · A1" centred on the button: big letters, small points beside each, a dot between. */
-  private layoutPool(pool: PoolLetter[], y: number): void {
-    const shown = pool.slice(0, MAX_POOL_LETTERS);
-    const widths = shown.map((p, i) => {
-      this.poolLetters[i]?.setText(p.letter);
-      this.poolSubs[i]?.setText(String(p.points));
-      return (this.poolLetters[i]?.width ?? 0) + SUB_GAP + (this.poolSubs[i]?.width ?? 0);
-    });
-    const total = widths.reduce((n, w) => n + w, 0) + (shown.length > 1 ? DOT_GAP * 2 + this.poolDot.width : 0);
-    let x = -total / 2;
-    for (let i = 0; i < MAX_POOL_LETTERS; i++) {
-      const letter = this.poolLetters[i];
-      const sub = this.poolSubs[i];
-      const used = i < shown.length;
-      letter?.setVisible(used);
-      sub?.setVisible(used);
-      if (!used || !letter || !sub) continue;
-      letter.setPosition(x, y);
-      sub.setPosition(x + letter.width + SUB_GAP, y + 6); // lower than the letter, like a subscript
-      x += (widths[i] ?? 0) + DOT_GAP;
-      if (i === 0 && shown.length > 1) {
-        this.poolDot.setPosition(x, y);
-        x += this.poolDot.width + DOT_GAP;
-      }
-    }
-    this.poolDot.setVisible(shown.length > 1).setY(y);
+  /** The block or icon in the middle of the button, moved left just enough to centre it together with its note. */
+  private layoutPicture(y: number): void {
+    const note = this.state.note ?? '';
+    this.noteText.setText(note);
+    const pictureW = this.o.block?.size ?? ICON_W;
+    const x = note === '' ? 0 : -(NOTE_GAP + this.noteText.width) / 2;
+    this.noteText.setPosition(x + pictureW / 2 + NOTE_GAP, y);
+    this.icon?.setPosition(x, y);
+    this.block?.root.setPosition(x, y);
+    this.block?.draw(this.state.block ?? null);
   }
 
   /** Icons are stroked paths, like the SVG icons in the mockup. */
@@ -194,6 +179,27 @@ export class Button {
       case 'down':
         path(-8, -4, 0, 4, 8, -4);
         break;
+      case 'freeze': {
+        // A snowflake: three lines through the middle, each with a small V near both ends.
+        g.lineStyle(2, hex(PALETTE.ice));
+        for (let i = 0; i < 6; i++) {
+          const a = degToRad(i * 60 - 90);
+          const at = (r: number, turn: number): [number, number] => [Math.cos(a + turn) * r, Math.sin(a + turn) * r];
+          path(0, 0, ...at(11, 0));
+          path(...at(10, 0.38), ...at(6, 0), ...at(10, -0.38));
+        }
+        break;
+      }
+      case 'shovel': {
+        // Drawn upright (grip, shaft, blade), then tilted like a shovel stuck in the ground.
+        g.lineStyle(2.5, hex(PALETTE.ink));
+        path(-4, -12, 4, -12);
+        path(0, -12, 0, 2);
+        path(-5.5, 1, 5.5, 1, 5.5, 7, 3, 11, 0, 13, -3, 11, -5.5, 7, -5.5, 1);
+        g.fillPath();
+        g.setRotation(degToRad(40));
+        break;
+      }
       case 'finish': {
         // A flag on a pole: the "finish" mark of a race.
         g.lineStyle(2.5, hex(PALETTE.ink));
@@ -237,7 +243,8 @@ const degToRad = (deg: number): number => (deg * Math.PI) / 180;
 /** The hold-to-repeat timings live in theme.ts, next to the piece glide they must stay in step with. */
 const REPEAT: Partial<Record<ControlId, { delay: number; interval: number }>> = HOLD_REPEAT;
 
-const ICONS: Partial<Record<ControlId, IconName>> = { left: 'left', down: 'down', right: 'right' };
+const ICONS: Partial<Record<ControlId, IconName>> = { freeze: 'freeze', shovel: 'shovel', left: 'left', down: 'down', right: 'right' };
+const BLOCKS: Partial<Record<ControlId, BlockSize>> = { vowel: BLOCK.button, consonant: BLOCK.button, reserve: BLOCK.button, filler: BLOCK.button, wildcard: BLOCK.power };
 
 /** The three rows under the board: piece type, powerups, and move/drop. */
 export class ControlPanel {
@@ -246,15 +253,15 @@ export class ControlPanel {
   /** Every press is handed to `press` as a command; the session decides what it means. */
   constructor(scene: Phaser.Scene, press: (command: Command) => void) {
     const rows: [ControlId[], Rect[]][] = [
-      [['vowel', 'consonant', 'filler'], BUTTON_ROWS.switch],
-      [['wildcard', 'peek', 'freeze', 'shovel'], BUTTON_ROWS.power],
+      [['vowel', 'consonant', 'reserve', 'filler'], BUTTON_ROWS.switch],
+      [['wildcard', 'freeze', 'shovel'], BUTTON_ROWS.power],
       [['left', 'down', 'right'], BUTTON_ROWS.move],
     ];
     for (const [ids, rects] of rows) {
       ids.forEach((id, i) => {
         const rect = rects[i];
         if (!rect) return;
-        this.buttons[id] = new Button(scene, { ...rect, icon: ICONS[id], repeat: REPEAT[id], onPress: () => press(BUTTON_COMMANDS[id]) });
+        this.buttons[id] = new Button(scene, { ...rect, icon: ICONS[id], block: BLOCKS[id], repeat: REPEAT[id], onPress: () => press(BUTTON_COMMANDS[id]) });
       });
     }
   }

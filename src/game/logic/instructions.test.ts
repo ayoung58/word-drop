@@ -12,7 +12,7 @@ const allExamples = INSTRUCTION_PAGES.flatMap((p) => p.examples.map((example, in
 
 describe('the instruction pages', () => {
   it('has at least a page each for the goal, walls, points, penalties, powerups and the end', () => {
-    expect(INSTRUCTION_PAGES.map((p) => p.id)).toEqual(['goal', 'walls', 'points', 'penalty', 'runs', 'powerups', 'ending']);
+    expect(INSTRUCTION_PAGES.map((p) => p.id)).toEqual(['goal', 'walls', 'points', 'penalty', 'runs', 'switching', 'reserve', 'powerups', 'ending']);
   });
 
   it('gives every page a unique id, a title and some text, so one page can be removed or edited alone', () => {
@@ -34,6 +34,27 @@ describe('the instruction pages', () => {
   it('says that a word scores only when it is closed, and that a finished word replaces its penalty', () => {
     expect(page('walls').text.join(' ')).toMatch(/closed/i);
     expect(page('penalty').text.join(' ')).toMatch(/cost/i);
+  });
+
+  it('explains swiping, the look-ahead, the reserve and the clock, and no longer mentions Peek', () => {
+    expect(page('goal').text.join(' ')).toMatch(/swipe/i);
+    expect(page('reserve').text.join(' ')).toMatch(/column on the right.*same letter.*reserve/is);
+    expect(page('ending').text.join(' ')).toMatch(/faster/i);
+    expect(INSTRUCTION_PAGES.flatMap((p) => p.text).join(' ')).not.toMatch(/peek/i);
+  });
+
+  it('says what can be kept in the reserve, and that a reserved piece must be placed', () => {
+    expect(page('reserve').text.join(' ')).toMatch(/letter, a filler or a wildcard.*must be placed/is);
+  });
+
+  it('says how Daily differs from Classic', () => {
+    expect(page('ending').text.join(' ')).toMatch(/daily.*same pieces/is);
+  });
+
+  it('writes multipliers with the same sign as the board', () => {
+    const everything = INSTRUCTION_PAGES.flatMap((p) => [...p.text, ...p.examples.map((e) => e.says)]).join(' ');
+    expect(everything).toContain('×2');
+    expect(everything).not.toMatch(/\bx ?\d/);
   });
 
   it('explains the early finish', () => {

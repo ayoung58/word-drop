@@ -34,11 +34,12 @@ export function boardRows(state: GameState, evaluation: Evaluation): string[] {
   return rows;
 }
 
-/** What is kept of a finished game: its score, its closed words and its board. */
-export function shareResult(state: GameState, evaluation: Evaluation): DailyShare {
+/** What is kept of a finished game: its score, its playing time, its closed words and its board. */
+export function shareResult(state: GameState, evaluation: Evaluation, timeMs: number): DailyShare {
   const closed = evaluation.words.filter((w) => w.closed);
   return {
     score: evaluation.score,
+    timeMs,
     words: closed.length,
     longest: closed.reduce((most, w) => Math.max(most, w.text.length), 0),
     rows: boardRows(state, evaluation),

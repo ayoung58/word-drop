@@ -45,7 +45,10 @@ export function describeChange(before: GameState, after: GameState, action: Acti
     events.push({ type: 'shoveled', row: action.row, col: action.col });
   } else if (action.type === 'switch' && before.piece?.kind !== after.piece?.kind) {
     events.push({ type: 'switched' });
-  } else if ((action.type === 'wildcard' || action.type === 'peek' || action.type === 'freeze') && after.charges[action.type] !== before.charges[action.type]) {
+  } else if (action.type === 'reserve' && (before.reserve === null) !== (after.reserve === null)) {
+    // Putting a piece in or taking one out changes what is falling, so it looks and sounds like a switch.
+    events.push({ type: 'switched' });
+  } else if ((action.type === 'wildcard' || action.type === 'freeze') && after.charges[action.type] !== before.charges[action.type]) {
     events.push({ type: 'powerup' });
   } else if (action.type === 'fill') {
     // The filler went into the cell that was next in line before the action.

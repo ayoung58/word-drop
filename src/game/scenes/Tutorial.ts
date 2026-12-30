@@ -14,6 +14,7 @@ import { playChange } from '../views/feedback';
 import { FocusRing } from '../views/FocusRing';
 import { Hud } from '../views/HUD';
 import { LessonCard } from '../views/LessonCard';
+import { LookAheadView } from '../views/LookAheadView';
 import { PauseMenu } from '../views/PauseMenu';
 
 /**
@@ -26,6 +27,7 @@ export class Tutorial extends Phaser.Scene {
   private board!: BoardView;
   private controls!: ControlPanel;
   private hud!: Hud;
+  private lookAhead!: LookAheadView;
   private card!: LessonCard;
   private ring!: FocusRing;
   private pauseMenu!: PauseMenu;
@@ -38,7 +40,8 @@ export class Tutorial extends Phaser.Scene {
   create(): void {
     this.session = new TutorialSession({ dict: this.registry.get('dict') as Dictionary, store: storage });
 
-    this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)));
+    this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)), (command) => this.press(command));
+    this.lookAhead = new LookAheadView(this);
     this.ring = new FocusRing(this);
     // Skip button lives at the restart-icon slot; Pause has its normal icon and opens the two-item menu.
     this.hud = new Hud(this, (command) => this.press(command), () => this.handle(this.session.skip()));
@@ -92,6 +95,8 @@ export class Tutorial extends Phaser.Scene {
     const s = this.session;
     this.board.render(s.state, s.evaluated.words, s.evaluated.badRuns, s.shovelArmed);
     this.board.setFaded(s.menuOpen);
+    this.lookAhead.render(s.state);
+    this.lookAhead.setFaded(s.menuOpen);
     this.controls.update(s.controls());
     this.hud.render(
       { score: s.score, shovelCaption: s.shovelCaption, pauseOn: s.menuOpen, faded: s.menuOpen, status: s.status },

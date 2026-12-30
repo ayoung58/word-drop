@@ -2,19 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { gameOverModel } from './gameOver';
 import type { GameOverData } from './gameOver';
 
-const classic: GameOverData = { mode: 'classic', score: 20, best: 35, newBest: false, daily: null };
+const classic: GameOverData = { mode: 'classic', score: 20, best: 35, timeMs: 222_000, bestTimeMs: 190_000, newBest: false, daily: null };
 const daily = (over: Partial<NonNullable<GameOverData['daily']>> = {}, top: Partial<GameOverData> = {}): GameOverData => ({
   mode: 'daily',
   score: 20,
   best: 35,
+  timeMs: 222_000,
+  bestTimeMs: 190_000,
   newBest: false,
   daily: { date: '2026-11-28', tries: 3, best: 35, newBest: false, streak: 4, longestStreak: 9, shareText: 'TEXT', ...over },
   ...top,
 });
 
 describe('gameOverModel for Classic', () => {
-  it('shows the best score, and a plain Play again', () => {
-    expect(gameOverModel(classic)).toEqual({ bestLine: 'BEST 35', extraLines: [], againLabel: 'Play again', shareText: null });
+  it('shows the time of this game, the best score with its time, and a plain Play again', () => {
+    expect(gameOverModel(classic)).toEqual({ timeLine: 'TIME 3:42', bestLine: 'BEST 35 \u00b7 3:10', extraLines: [], againLabel: 'Play again', shareText: null });
+  });
+
+  it('leaves the time out for a best from before the game had a clock', () => {
+    expect(gameOverModel({ ...classic, bestTimeMs: null }).bestLine).toBe('BEST 35');
   });
 
   it('says NEW BEST with a new best', () => {
@@ -25,7 +31,8 @@ describe('gameOverModel for Classic', () => {
 describe('gameOverModel for Daily', () => {
   it('shows today\'s best, the tries and the streak, and has text to share', () => {
     expect(gameOverModel(daily())).toEqual({
-      bestLine: 'BEST TODAY 35',
+      timeLine: 'TIME 3:42',
+      bestLine: 'BEST TODAY 35 \u00b7 3:10',
       extraLines: ['3 tries today', 'DAILY STREAK 4 \u00b7 LONGEST 9'],
       againLabel: 'Try again',
       shareText: 'TEXT',

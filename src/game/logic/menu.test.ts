@@ -41,26 +41,26 @@ describe('menuModel', () => {
   it('describes a saved Classic game with its score and pieces', () => {
     const store = fakeStore();
     const state = playedState();
-    store.saveGame('classic', toSavedGame(state, 14));
+    store.saveGame('classic', toSavedGame(state, 14, 0));
     expect(menuModel(store).classic.saved).toEqual({ score: 14, placed: state.placed, line: `Score 14 \u00b7 ${state.placed} pieces placed` });
   });
 
   it('says "1 piece placed" in the singular', () => {
     const store = fakeStore();
     const state = { ...playedState(), placed: 1 };
-    store.saveGame('classic', toSavedGame(state, 0));
+    store.saveGame('classic', toSavedGame(state, 0, 0));
     expect(menuModel(store).classic.saved?.line).toBe('Score 0 \u00b7 1 piece placed');
   });
 
   it('ignores a saved game that cannot be continued, so Continue is never offered for it', () => {
     const store = fakeStore();
-    store.saveGame('classic', { ...toSavedGame(playedState(), 5), version: STATE_VERSION + 1 });
+    store.saveGame('classic', { ...toSavedGame(playedState(), 5, 0), version: STATE_VERSION + 1 });
     expect(menuModel(store).classic.saved).toBeNull();
   });
 
   it('does not use a saved Daily game for the Classic card', () => {
     const store = fakeStore();
-    store.saveGame('daily', toSavedGame(playedState(), 5));
+    store.saveGame('daily', toSavedGame(playedState(), 5, 0));
     expect(menuModel(store).classic.saved).toBeNull();
   });
 });
@@ -82,7 +82,7 @@ describe('the Daily card', () => {
     for (let i = 0; i < 30; i++) s = step(s, { type: 'drop' });
     return s;
   };
-  const best = { score: 12, words: 1, longest: 3, rows: ['GGG'] };
+  const best = { score: 12, timeMs: 60_000, words: 1, longest: 3, rows: ['GGG'] };
 
   it('has no tries line before the first try', () => {
     const d = menuModel(fakeStore()).daily;
@@ -106,19 +106,19 @@ describe('the Daily card', () => {
   it('offers Continue for a Daily game started today', () => {
     const store = fakeStore();
     const s = dailyGame(TODAY);
-    store.saveGame('daily', toSavedGame(s, 8));
+    store.saveGame('daily', toSavedGame(s, 8, 0));
     expect(menuModel(store).daily.saved).toEqual({ score: 8, placed: s.placed, line: `Score 8 \u00b7 ${s.placed} pieces placed` });
   });
 
   it('does not offer Continue for yesterday\'s Daily game: it has expired', () => {
     const store = fakeStore();
-    store.saveGame('daily', toSavedGame(dailyGame('2026-11-27'), 8));
+    store.saveGame('daily', toSavedGame(dailyGame('2026-11-27'), 8, 0));
     expect(menuModel(store).daily.saved).toBeNull();
   });
 
   it('keeps the Daily and Classic saves apart', () => {
     const store = fakeStore();
-    store.saveGame('classic', toSavedGame(playedState(), 5));
+    store.saveGame('classic', toSavedGame(playedState(), 5, 0));
     expect(menuModel(store).daily.saved).toBeNull();
   });
 });
@@ -131,14 +131,14 @@ describe('dailyChoice', () => {
 
   it('asks Continue or New game when today has a game in progress', () => {
     const store = fakeStore({ tutorialSeen: true });
-    store.saveGame('daily', toSavedGame(createGame(dailySeed(TODAY), 'daily'), 0));
+    store.saveGame('daily', toSavedGame(createGame(dailySeed(TODAY), 'daily'), 0, 0));
     // A game with no landed piece is still a game in progress for Daily: the try was already counted.
     expect(dailyChoice(menuModel(store))).toBe('ask');
   });
 
   it('does not ask for an expired game', () => {
     const store = fakeStore({ tutorialSeen: true });
-    store.saveGame('daily', toSavedGame(createGame(dailySeed('2026-11-27'), 'daily'), 0));
+    store.saveGame('daily', toSavedGame(createGame(dailySeed('2026-11-27'), 'daily'), 0, 0));
     expect(dailyChoice(menuModel(store))).toBe('new');
   });
 });
@@ -150,7 +150,7 @@ describe('classicChoice', () => {
 
   it('asks Continue or New game when a game was saved', () => {
     const store = fakeStore({ tutorialSeen: true });
-    store.saveGame('classic', toSavedGame(playedState(), 5));
+    store.saveGame('classic', toSavedGame(playedState(), 5, 0));
     expect(classicChoice(menuModel(store))).toBe('ask');
   });
 
@@ -166,7 +166,7 @@ describe('classicChoice', () => {
 
   it('lets a player with a saved game continue it, even if the tutorial was never seen', () => {
     const store = fakeStore({ tutorialSeen: false });
-    store.saveGame('classic', toSavedGame(playedState(), 5));
+    store.saveGame('classic', toSavedGame(playedState(), 5, 0));
     expect(classicChoice(menuModel(store))).toBe('ask');
   });
 });

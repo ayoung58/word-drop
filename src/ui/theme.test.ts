@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_H, BOARD_W } from '../core/config';
-import { BOARD_PX_H, BOARD_PX_W, BUTTON_ROWS, CELL, cellAtPoint, cellCenter, FADED_ALPHA, GAME_H, GAME_W, GAP, HEADER_BUTTONS, HOLD_REPEAT, HOWTO, LAYOUT, MENU, PAD_X, PAUSE_MENU, PIECE_GLIDE_MS, rowRects, SETTINGS_LAYOUT, TOUCH, TUTORIAL } from './theme';
+import { BOARD_H, BOARD_W, LOOK_AHEAD } from '../core/config';
+import { BLOCK, BOARD_PX_H, BOARD_PX_W, BUTTON_ROWS, CELL, cellAtPoint, cellCenter, FADED_ALPHA, GAME_H, GAME_W, GAP, HEADER_BUTTONS, HOLD_REPEAT, HOWTO, LAYOUT, LOOK_AHEAD_COLUMN, LOOK_AHEAD_LABEL, LOOK_AHEAD_NEXT, lookAheadCenter, MENU, PAD_X, PAUSE_MENU, PIECE_GLIDE_MS, rowRects, SETTINGS_LAYOUT, TOUCH, TUTORIAL } from './theme';
 import type { Rect } from './theme';
 
 describe('motion timings', () => {
@@ -72,8 +72,8 @@ describe('layout', () => {
   ];
 
   it('has the right number of buttons in each row', () => {
-    expect(BUTTON_ROWS.switch).toHaveLength(3);
-    expect(BUTTON_ROWS.power).toHaveLength(4);
+    expect(BUTTON_ROWS.switch).toHaveLength(4);
+    expect(BUTTON_ROWS.power).toHaveLength(3);
     expect(BUTTON_ROWS.move).toHaveLength(3);
   });
 
@@ -123,15 +123,45 @@ describe('layout', () => {
     expect(HEADER_BUTTONS.restartX).toBeGreaterThanOrEqual(PAD_X + 90 + 60);
   });
 
-  it('sizes the board from the core grid and centres it', () => {
+  it('sizes the board from the core grid and starts it at the left margin', () => {
     expect(BOARD_PX_W).toBe(BOARD_W * CELL + (BOARD_W - 1) * GAP);
     expect(BOARD_PX_H).toBe(BOARD_H * CELL + (BOARD_H - 1) * GAP);
-    expect(Math.abs(LAYOUT.boardX - (GAME_W - BOARD_PX_W - LAYOUT.boardX))).toBeLessThanOrEqual(1);
+    expect(LAYOUT.boardX).toBe(PAD_X);
   });
 
-  it('stacks header, board and the three button rows inside 640 px without overlap', () => {
+  it('puts the look-ahead to the right of the board, consonants above vowels, as tall as the board', () => {
+    const { consonant, vowel } = LOOK_AHEAD_COLUMN;
+    for (const panel of [consonant, vowel]) {
+      // Clearly more than the gap between two cells, so the column does not read as a ninth column of the board.
+      expect(panel.x).toBeGreaterThanOrEqual(LAYOUT.boardX + BOARD_PX_W + GAP * 2);
+      expect(panel.x + panel.w).toBe(GAME_W - PAD_X);
+    }
+    expect(consonant.y).toBe(LAYOUT.boardY);
+    expect(consonant.y + consonant.h).toBeLessThan(vowel.y);
+    expect(vowel.y + vowel.h).toBeCloseTo(LAYOUT.boardY + BOARD_PX_H);
+  });
+
+  it('fits all look-ahead blocks inside their panel, below its label, without overlap', () => {
+    // The highlight ring of the next letter needs room too, so it counts as part of the block.
+    const half = BLOCK.ahead.size / 2 + LOOK_AHEAD_NEXT.ring;
+    for (const panel of [LOOK_AHEAD_COLUMN.consonant, LOOK_AHEAD_COLUMN.vowel]) {
+      const centers = Array.from({ length: LOOK_AHEAD }, (_, i) => lookAheadCenter(panel, i));
+      expect((centers[0]?.y ?? 0) - half).toBeGreaterThanOrEqual(panel.y + LOOK_AHEAD_LABEL.h);
+      expect((centers[LOOK_AHEAD - 1]?.y ?? 0) + half).toBeLessThan(panel.y + panel.h);
+      expect((centers[0]?.x ?? 0) - half).toBeGreaterThan(panel.x);
+      for (let i = 1; i < centers.length; i++) expect((centers[i]?.y ?? 0) - (centers[i - 1]?.y ?? 0)).toBeGreaterThan(BLOCK.ahead.size);
+    }
+  });
+
+  it('fits the block pictures inside their buttons', () => {
+    for (const r of BUTTON_ROWS.switch) expect(BLOCK.button.size).toBeLessThan(Math.min(r.w, r.h) - 8);
+    for (const r of BUTTON_ROWS.power) expect(BLOCK.power.size).toBeLessThan(Math.min(r.w, r.h) - 8);
+  });
+
+  it('stacks header, clock, board and the three button rows inside 640 px without overlap', () => {
     const blocks = [
       { name: 'header', top: LAYOUT.headerY, bottom: LAYOUT.headerY + LAYOUT.headerH },
+      { name: 'clock', top: LAYOUT.timeY, bottom: LAYOUT.timeY + LAYOUT.timeH },
       { name: 'board', top: LAYOUT.boardY, bottom: LAYOUT.boardY + BOARD_PX_H },
       { name: 'switch', top: LAYOUT.switchY, bottom: LAYOUT.switchY + LAYOUT.switchH },
       { name: 'power', top: LAYOUT.powerY, bottom: LAYOUT.powerY + LAYOUT.powerH },
@@ -236,13 +266,19 @@ describe('the How to play and settings layouts', () => {
 });
 
 describe('the tutorial layout', () => {
-  it('puts the lesson card exactly over the top rows of the board, and no further', () => {
+  it('puts the lesson card over the clock strip and the top rows of the board, and no further', () => {
     const rowsBottom = LAYOUT.boardY + TUTORIAL.coveredRows * (CELL + GAP) - GAP;
-    expect(TUTORIAL.card.y).toBe(LAYOUT.boardY);
+    expect(TUTORIAL.card.y).toBeGreaterThan(LAYOUT.headerY + LAYOUT.headerH);
+    expect(TUTORIAL.card.y).toBeLessThanOrEqual(LAYOUT.boardY);
     expect(TUTORIAL.card.y + TUTORIAL.card.h).toBe(rowsBottom);
     // The first row under the card is where pieces start, and it is fully visible.
     expect(cellCenter(TUTORIAL.coveredRows, 0).y - CELL / 2).toBeGreaterThan(rowsBottom);
     expect(onScreen(TUTORIAL.card)).toBe(true);
+  });
+
+  it('leaves the look-ahead column in view, because a lesson explains it', () => {
+    expect(overlap(TUTORIAL.card, LOOK_AHEAD_COLUMN.consonant)).toBe(false);
+    expect(overlap(TUTORIAL.card, LOOK_AHEAD_COLUMN.vowel)).toBe(false);
   });
 
   it('keeps the Next button touch-sized and inside the card', () => {
@@ -251,7 +287,7 @@ describe('the tutorial layout', () => {
   });
 
   it('leaves a text area wide enough for the longest caption', () => {
-    expect(TUTORIAL.textW).toBeGreaterThan(280);
+    expect(TUTORIAL.textW).toBeGreaterThan(255);
     expect(TUTORIAL.textY).toBeGreaterThan(TUTORIAL.titleY);
   });
 });

@@ -17,19 +17,19 @@ state = step(state, { type: 'moveLeft' });                  // every change goes
 state = step(state, { type: 'tick' });                      // the view sends one every FALL_INTERVAL_MS (fixed)
 
 const { words, badRuns, score } = evaluate(state, dict);      // words: closed (scored) and open; badRuns: letters side by side that are not a word (penalised)
-const buttons = buttonPreview(state);                       // letters for the Vowel and Consonant buttons
+const buttons = buttonPreview(state);                       // for each pool: the letter on its button, and the look-ahead after it
 ```
 
 `step` never changes the state you pass in. Invalid actions (switching back, no charges, shoveling an empty cell) return an unchanged copy.
 
 ## Actions
 
-`moveLeft`, `moveRight`, `drop` (soft drop), `tick` (gravity), `switch` (to `vowel`, `consonant` or `filler`), `wildcard`, `peek`, `freeze`, `shovel` (with `row` and `col`).
+`moveLeft`, `moveRight`, `drop` (soft drop), `tick` (gravity), `switch` (to `vowel`, `consonant` or `filler`), `wildcard`, `reserve` (store the falling piece, or use the stored one), `freeze`, `shovel` (with `row` and `col`).
 
 ## Rules in code
 
 - `config.ts`: board size, `MIN_WORD_LENGTH`, costs (`FILLER_COST` is 0 for now), `FALL_INTERVAL_MS`, the Scrabble `TILE_SET` (points and copies), the vowel and consonant bags derived from it, powerup counts.
-- `pieces.ts`: one-way switching, letters returned to their queue, button previews. The next piece starts as the last type chosen (filler included, wildcard excluded).
+- `pieces.ts`: one-way switching, when the reserve can be used, letters returned to their queue, button previews and look-ahead. Vowels and consonants have separate random sequences. The next piece starts as the last type chosen (filler included, wildcard excluded).
 - `scoring.ts`: whole-run words, closed by edge or filler, across and down, premium multipliers, wildcards. Any other run of 2 or more letters is a bad run and costs the plain points of its letters. `evaluate` takes an optional `minLength` to try other minimum lengths.
 - `game.ts`: spawning, falling, locking, powerups, game over.
 

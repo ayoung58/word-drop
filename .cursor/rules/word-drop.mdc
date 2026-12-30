@@ -22,14 +22,18 @@ Word Drop is a mobile-first falling-letter word puzzle. Pieces (vowel, consonant
 ## Game rules (source of truth, do not change without asking)
 - Grid is 8 columns by 10 rows. One piece falls at a time.
 - Piece types: vowel, consonant, filler, wildcard. A new piece starts as the last type the player chose (vowel, consonant or filler; a wildcard does not count). Once the player switches away from a type, they cannot switch back to it for that piece. Switching restarts the drop from the top. The wildcard is a powerup; switching away from it refunds it.
+- Look-ahead: the next 5 consonants and the next 5 vowels (LOOK_AHEAD) are always shown beside the board, starting with the letter on each button (lit). Vowels and consonants come from separate seeded sequences, so using one never changes the other.
+- Reserve: one slot, for a vowel, consonant, filler or a wildcard that fell from a bag (never the wildcard powerup). Storing the falling piece brings in the next piece of the same type from the top; types already left stay locked, and the stored piece cannot be used until a piece has landed. Using the reserve puts the falling piece back in its queue and locks every other piece button until the reserved piece lands. The piece after it goes back to the last type chosen.
 - A word counts only if it is a full run of letters (at least MIN_WORD_LENGTH, set in src/core/config.ts) bounded on both ends by the board edge or a filler block. Words read left to right and top to bottom.
 - Any other run of two or more adjacent letters (not a word, closed or not) is penalised by the plain points of its letters, with no premium multiplier. A single letter alone is never penalised. A letter is paid for once per bad run it sits in. The penalty follows MIN_WORD_LENGTH.
-- Letters use Scrabble-style values and are drawn with Scrabble tile frequencies (vowel and consonant pools, Y in both, no blank; all in src/core/config.ts). Points are shown on the tiles. A premium square multiplies the word score (x2 or x3). Multipliers in one word multiply together.
+- Letters use Scrabble-style values and are drawn with Scrabble tile frequencies (vowel and consonant pools, Y and one blank in each; all in src/core/config.ts). A blank is a wildcard worth 0 that falls as an ordinary piece. Points are shown on the tiles. A premium square multiplies the word score (x2 or x3). Multipliers in one word multiply together.
 - A filler costs FILLER_COST points (0 for now). The shovel costs 5 points, removes a tile, and the tiles above it fall.
-- Powerups: wildcard, peek, freeze, shovel. Pause freezes everything and opens a menu (resume, exit to menu, end game, how to play, tutorial, sound, motion); the game buttons do nothing until it is closed.
+- Powerups: wildcard, freeze, shovel. Pause freezes everything and opens a menu (resume, exit to menu, end game, how to play, tutorial, sound, motion); the game buttons do nothing until it is closed.
 - The tutorial (src/game/logic/tutorial*.ts) plays its lessons through core, so scoring is never duplicated. PENALTY_RULE in src/core/config.ts ('perRun' or 'perLetter') is a switch for a possible future penalty rule; the default is 'perRun'. Do not change it without asking.
 - The game ends when no new piece can enter the board, or when the player finishes early: the falling piece is discarded, every empty cell is filled with a free filler (bottom row first), and the score is saved if it is a best.
 - Pieces fall at one fixed speed (FALL_INTERVAL_MS). The game does not speed up.
+- Game time: starts at 0 for each new game, stops in the pause menu and while a shovel tile is being chosen, and runs during Freeze. It is saved with an unfinished game and with the best score. On equal scores the faster time wins, in Classic and Daily (src/storage/best.ts). The clock lives in the session, not in core.
+- One swipe on the board moves the piece one cell (left, right or down), the same as one press of an arrow button.
 - Score = closed words minus bad-run penalties minus filler costs minus shovel costs. It can go down when a word is broken.
 
 ## How to work

@@ -6,6 +6,7 @@ import {
   FALL_INTERVAL_MS,
   FILLER_COST,
   LETTER_VALUES,
+  LOOK_AHEAD,
   MIN_WORD_LENGTH,
   PREMIUM_X2_COUNT,
   PREMIUM_X3_COUNT,
@@ -76,38 +77,38 @@ describe('the tile set (Scrabble points and copies)', () => {
 
 describe('letter bags', () => {
   it('draws vowels only from A E I O U and Y, and every one of them can appear', () => {
-    expect([...VOWEL_BAG].every((l) => VOWELS.includes(l) || l === 'Y')).toBe(true);
+    expect([...VOWEL_BAG].every((l) => VOWELS.includes(l) || l === 'Y' || l === '?')).toBe(true);
     for (const v of [...VOWELS, 'Y']) expect(VOWEL_BAG).toContain(v);
   });
 
   it('draws consonants only from consonants (Y counts), and every consonant can appear', () => {
-    expect([...CONSONANT_BAG].every((l) => CONSONANTS.includes(l))).toBe(true);
+    expect([...CONSONANT_BAG].every((l) => CONSONANTS.includes(l) || l === '?')).toBe(true);
     for (const c of CONSONANTS) expect(CONSONANT_BAG).toContain(c);
   });
 
-  it('never draws the blank: the wildcard powerup is the blank', () => {
-    expect(VOWEL_BAG).not.toContain('?');
-    expect(CONSONANT_BAG).not.toContain('?');
+  it('has one of the two Scrabble blanks in each bag, so a wildcard can fall by itself', () => {
+    expect(count(VOWEL_BAG, '?')).toBe(1);
+    expect(count(CONSONANT_BAG, '?')).toBe(1);
   });
 
   it('gives vowels the Scrabble copies, with Y adding 1 (half of its 2 copies)', () => {
     const copies = { E: 12, A: 9, I: 9, O: 8, U: 4, Y: 1 };
     for (const [letter, n] of Object.entries(copies)) expect(count(VOWEL_BAG, letter), letter).toBe(n);
-    expect(VOWEL_BAG).toHaveLength(12 + 9 + 9 + 8 + 4 + 1);
+    expect(VOWEL_BAG).toHaveLength(12 + 9 + 9 + 8 + 4 + 1 + 1);
   });
 
   it('gives consonants the Scrabble copies, with Y adding 1 (the other half)', () => {
     const copies = { N: 6, R: 6, T: 6, L: 4, S: 4, D: 4, G: 3, B: 2, C: 2, M: 2, P: 2, F: 2, H: 2, V: 2, W: 2, Y: 1, K: 1, J: 1, X: 1, Q: 1, Z: 1 };
     for (const [letter, n] of Object.entries(copies)) expect(count(CONSONANT_BAG, letter), letter).toBe(n);
-    expect(CONSONANT_BAG).toHaveLength(55);
+    expect(CONSONANT_BAG).toHaveLength(56);
   });
 
-  it('makes an E 12 out of 43 draws from the vowel pool', () => {
-    expect(count(VOWEL_BAG, 'E') / VOWEL_BAG.length).toBeCloseTo(12 / (12 + 9 + 9 + 8 + 4 + 1), 10);
+  it('makes an E 12 out of 44 draws from the vowel pool', () => {
+    expect(count(VOWEL_BAG, 'E') / VOWEL_BAG.length).toBeCloseTo(12 / 44, 10);
   });
 
-  it('keeps at least two letters ready in each queue, so peek can show the letter after next', () => {
-    expect(QUEUE_LENGTH).toBeGreaterThanOrEqual(2);
+  it('keeps enough letters ready in each queue for the button and the look-ahead', () => {
+    expect(QUEUE_LENGTH).toBeGreaterThanOrEqual(LOOK_AHEAD + 1);
   });
 });
 

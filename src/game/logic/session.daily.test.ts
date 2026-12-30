@@ -67,7 +67,7 @@ describe('a new Daily game', () => {
 
   it('forgets the saved Daily game, and leaves the Classic one alone', () => {
     const store = fakeStore();
-    store.saveGame('classic', toSavedGame(createGame(5), 0));
+    store.saveGame('classic', toSavedGame(createGame(5), 0, 0));
     daily(store);
     expect(store.clears).toEqual(['daily']);
     expect(store.games.classic).toBeDefined();

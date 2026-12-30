@@ -1,7 +1,7 @@
 // All visual tokens: colors, fonts, sizes, radii and layout.
 // No other file may hard-code these. Values come from src/ui/NightGrid.dc.html
 // (palette B, "Night Grid"). To try another palette, change PALETTE only.
-import { BOARD_H, BOARD_W } from '../core/config';
+import { BOARD_H, BOARD_W, LOOK_AHEAD } from '../core/config';
 
 /** Logical canvas size. Phaser scales it to fit the phone (mobile first, 360 x 640). */
 export const GAME_W = 360;
@@ -23,6 +23,8 @@ export const PALETTE = {
   accent: '#2EE6D6', // the falling piece and the selected button
   glow: '#134A50', // ring around the falling piece
   shadow: '#0A0F1A', // the 2 px "edge" under tiles and buttons
+  hint: '#9AA5B8', // light gray text on an empty button (the reserve)
+  ice: '#A9DDF7', // the freeze icon
 } as const;
 
 export const FONT = {
@@ -32,8 +34,19 @@ export const FONT = {
   weights: [600, 700],
 } as const;
 
-/** Point values in small type: in the corner of a tile, and beside the letter on the Vowel and Consonant buttons. */
-export const POINTS_SIZE = { tile: 9, button: 10 } as const;
+/** Point values in small type, in the corner of a tile on the board. */
+export const POINTS_SIZE = { tile: 9 } as const;
+
+/** The small pictures of pieces: the side of the block and its two text sizes. */
+export const BLOCK = {
+  /** On the type and reserve buttons. */
+  button: { size: 36, letter: 21, points: 10 },
+  /** On the wildcard button, with the charges beside it. */
+  power: { size: 28, letter: 17, points: 9 },
+  /** In the look-ahead column. */
+  ahead: { size: 26, letter: 15, points: 8 },
+} as const;
+export type BlockSize = (typeof BLOCK)[keyof typeof BLOCK];
 
 /** One corner radius everywhere. */
 export const RADIUS = 4;
@@ -41,8 +54,8 @@ export const RADIUS = 4;
 export const EDGE = 2;
 
 // Board geometry: the grid size comes from core, so the two can never disagree.
-export const CELL = 35;
-export const GAP = 4;
+export const CELL = 32;
+export const GAP = 3;
 export const BOARD_PX_W = BOARD_W * CELL + (BOARD_W - 1) * GAP;
 export const BOARD_PX_H = BOARD_H * CELL + (BOARD_H - 1) * GAP;
 
@@ -55,8 +68,12 @@ export const TOUCH = 44;
 export const LAYOUT = {
   headerY: 20,
   headerH: TOUCH,
-  boardX: Math.round((GAME_W - BOARD_PX_W) / 2),
-  boardY: 72,
+  /** The clock has a thin strip of its own between the header and the board, so no message is ever drawn over it. */
+  timeY: 68,
+  timeH: 20,
+  /** The board starts at the left margin: the look-ahead column takes the space to its right. */
+  boardX: PAD_X,
+  boardY: 99,
   switchY: 466,
   switchH: 52,
   powerY: 524,
@@ -64,8 +81,6 @@ export const LAYOUT = {
   moveY: 574,
   moveH: 48,
   rowGap: 8,
-  /** The powerup row has four buttons, so its gap is smaller to keep them wide. */
-  powerGap: 6,
 } as const;
 
 /** X of the three header buttons, left to right: Restart, Finish, Pause, with a small gap between them. */
@@ -82,6 +97,32 @@ export interface Rect {
   h: number;
 }
 
+/** The title at the top of each look-ahead panel. The column is too narrow for the word "consonants". */
+export const LOOK_AHEAD_LABEL = { h: 17, size: 9, consonant: 'CONS', vowel: 'VOWEL' } as const;
+
+/** The faint highlight on the first letter of each panel (the one on its button): a ring around the block, and a see-through accent border. */
+export const LOOK_AHEAD_NEXT = { ring: 2, borderAlpha: 0.6 } as const;
+
+/**
+ * The look-ahead column to the right of the board: one panel with the next consonants, and one below it with the next
+ * vowels. Together they are exactly as tall as the board.
+ */
+export const LOOK_AHEAD_COLUMN = (() => {
+  const w = 38;
+  const x = GAME_W - PAD_X - w;
+  const between = 7;
+  const h = (BOARD_PX_H - between) / 2;
+  const panel = (y: number): Rect => ({ x, y, w, h });
+  return { consonant: panel(LAYOUT.boardY), vowel: panel(LAYOUT.boardY + h + between) } as const;
+})();
+
+/** Centre of the i-th block (0 = the soonest, at the top) in a look-ahead panel. */
+export function lookAheadCenter(panel: Rect, i: number): { x: number; y: number } {
+  // Whole pixels, so the thin borders stay sharp.
+  const slot = Math.floor((panel.h - LOOK_AHEAD_LABEL.h) / LOOK_AHEAD);
+  return { x: panel.x + panel.w / 2, y: panel.y + LOOK_AHEAD_LABEL.h + slot * i + Math.floor(slot / 2) };
+}
+
 /** Evenly spaced rectangles across the content width (between the side margins), for one row of buttons. */
 export function rowRects(count: number, y: number, h: number, gap: number): Rect[] {
   const total = GAME_W - PAD_X * 2;
@@ -91,8 +132,8 @@ export function rowRects(count: number, y: number, h: number, gap: number): Rect
 
 /** The three button rows under the board, in the same order as the screen. */
 export const BUTTON_ROWS = {
-  switch: rowRects(3, LAYOUT.switchY, LAYOUT.switchH, LAYOUT.rowGap),
-  power: rowRects(4, LAYOUT.powerY, LAYOUT.powerH, LAYOUT.powerGap),
+  switch: rowRects(4, LAYOUT.switchY, LAYOUT.switchH, LAYOUT.rowGap),
+  power: rowRects(3, LAYOUT.powerY, LAYOUT.powerH, LAYOUT.rowGap),
   move: rowRects(3, LAYOUT.moveY, LAYOUT.moveH, LAYOUT.rowGap),
 } as const;
 
@@ -183,11 +224,13 @@ export const SETTINGS_LAYOUT = {
 /**
  * The tutorial screen. The lesson card sits over the top `coveredRows` rows of the board (lessons keep their action
  * below them), so the lesson text never hides the play. TUTORIAL_SPAWN_ROW in the lesson data is the first row under the card (tested).
+ * The card is as wide as the board, so the look-ahead column stays in view, and it starts in the clock's strip: lessons are not timed.
  */
 export const TUTORIAL = (() => {
   const coveredRows = 4;
-  const card: Rect = { x: PAD_X, y: LAYOUT.boardY, w: GAME_W - PAD_X * 2, h: coveredRows * CELL + (coveredRows - 1) * GAP };
-  const pad = 14;
+  const bottom = LAYOUT.boardY + coveredRows * CELL + (coveredRows - 1) * GAP;
+  const card: Rect = { x: LAYOUT.boardX, y: LAYOUT.timeY, w: BOARD_PX_W, h: bottom - LAYOUT.timeY };
+  const pad = 10;
   const button: Rect = { x: card.x + card.w - pad - 124, y: card.y + card.h - TOUCH - 6, w: 124, h: TOUCH };
   return {
     coveredRows,

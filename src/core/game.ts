@@ -1,17 +1,16 @@
-import { BOARD_W, FREEZE_TICKS, PEEK_DROPS, SHOVEL_COST, START_CHARGES } from './config';
+import { BOARD_W, FREEZE_TICKS, SHOVEL_COST, START_CHARGES } from './config';
 import { cellAt, collapseColumn, createGrid, createPremium, inBounds, isFree, nearestFreeColumn, nextEmptyCell, setCell, spawnColumn } from './board';
-import { refillQueues, setPieceKind } from './pieces';
-import { createRng } from './rng';
+import { canUseReserve, refillQueues, returnLetter, setPieceKind } from './pieces';
+import { createRng, hashSeed } from './rng';
 import type { Action, GameMode, GameState, Piece, SwitchTarget } from './types';
 
 /** Creates a new game. The same seed always gives the same premium squares and the same letters. */
 export function createGame(seed: number, mode: GameMode = 'classic'): GameState {
-  const rng = createRng(seed);
   const s: GameState = {
     seed,
-    rng,
+    rng: { vowel: createRng(hashSeed(`vowel:${seed}`)), consonant: createRng(hashSeed(`consonant:${seed}`)) },
     grid: createGrid(),
-    premium: createPremium(rng),
+    premium: createPremium(createRng(seed)),
     piece: null,
     vowelQueue: [],
     consonantQueue: [],
@@ -19,7 +18,8 @@ export function createGame(seed: number, mode: GameMode = 'classic'): GameState 
     placed: 0,
     spent: 0,
     charges: { ...START_CHARGES },
-    peekDropsLeft: 0,
+    reserve: null,
+    reserveLocked: false,
     freezeTicksLeft: 0,
     over: false,
   };
@@ -57,11 +57,8 @@ export function step(state: GameState, action: Action): GameState {
     case 'wildcard':
       useWildcard(s);
       break;
-    case 'peek':
-      if (s.charges.peek > 0) {
-        s.charges.peek--;
-        s.peekDropsLeft = PEEK_DROPS;
-      }
+    case 'reserve':
+      useReserve(s);
       break;
     case 'freeze':
       if (s.charges.freeze > 0) {
@@ -112,7 +109,7 @@ function spawn(s: GameState): void {
     s.over = true;
     return;
   }
-  const piece: Piece = { row: 0, col, kind: 'vowel', letter: null, left: [] };
+  const piece: Piece = { row: 0, col, kind: 'vowel', letter: null, left: [], fromReserve: false };
   setPieceKind(s, piece, s.lastType);
   s.piece = piece;
 }
@@ -133,13 +130,13 @@ function fall(s: GameState): void {
   }
   setCell(s.grid, p.row, p.col, p.kind === 'filler' ? { kind: 'filler' } : { kind: 'letter', letter: p.letter ?? '?' });
   s.placed++;
-  if (s.peekDropsLeft > 0) s.peekDropsLeft--;
+  s.reserveLocked = false;
   spawn(s);
 }
 
 function switchPiece(s: GameState, to: SwitchTarget): void {
   const p = s.piece;
-  if (!p || p.kind === to || p.left.includes(to)) return;
+  if (!p || p.fromReserve || p.kind === to || p.left.includes(to)) return;
   if (p.kind === 'wildcard') s.charges.wildcard++;
   else p.left.push(p.kind);
   setPieceKind(s, p, to);
@@ -148,9 +145,32 @@ function switchPiece(s: GameState, to: SwitchTarget): void {
 
 function useWildcard(s: GameState): void {
   const p = s.piece;
-  if (!p || s.charges.wildcard < 1 || (p.kind !== 'vowel' && p.kind !== 'consonant')) return;
+  if (!p || p.fromReserve || s.charges.wildcard < 1 || (p.kind !== 'vowel' && p.kind !== 'consonant')) return;
+  // The piece is already a wildcard that fell from a bag, so a charge would buy nothing.
+  if (p.letter === '?') return;
   s.charges.wildcard--;
   setPieceKind(s, p, 'wildcard');
+}
+
+/** One button does both: an empty reserve takes the falling piece, a full one gives its piece back to be placed. */
+function useReserve(s: GameState): void {
+  const p = s.piece;
+  if (!p || !canUseReserve(s)) return;
+  if (s.reserve) {
+    if (p.kind === 'wildcard') s.charges.wildcard++;
+    returnLetter(s, p);
+    // `lastType` is left alone, so the piece after this one is the type the player was using before.
+    p.kind = s.reserve.kind;
+    p.letter = s.reserve.letter;
+    p.fromReserve = true;
+    s.reserve = null;
+  } else if (p.kind !== 'wildcard') {
+    s.reserve = { kind: p.kind, letter: p.letter };
+    s.reserveLocked = true;
+    p.letter = null; // it is in the reserve now, so it must not go back to its queue
+    setPieceKind(s, p, p.kind);
+  }
+  p.row = 0;
 }
 
 function useShovel(s: GameState, row: number, col: number): void {

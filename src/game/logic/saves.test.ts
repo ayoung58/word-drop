@@ -12,14 +12,14 @@ const played = (): GameState => {
   return s;
 };
 
-const saved = (state: GameState = played()): SavedGame => ({ version: STATE_VERSION, score: 3, state });
+const saved = (state: GameState = played()): SavedGame => ({ version: STATE_VERSION, score: 3, elapsedMs: 4000, state });
 /** A deep copy that tests may damage. */
 const copy = (s: GameState): GameState => JSON.parse(JSON.stringify(s)) as GameState;
 
 describe('toSavedGame', () => {
-  it('stamps the current version and the score, and keeps the state as it is', () => {
+  it('stamps the current version, the score and the playing time, and keeps the state as it is', () => {
     const s = played();
-    expect(toSavedGame(s, 17)).toEqual({ version: STATE_VERSION, score: 17, state: s });
+    expect(toSavedGame(s, 17, 9000)).toEqual({ version: STATE_VERSION, score: 17, elapsedMs: 9000, state: s });
   });
 });
 
@@ -94,7 +94,7 @@ describe('restorableGame', () => {
   });
 
   it('is null when other parts of the state are missing or the wrong type', () => {
-    const fields: (keyof GameState)[] = ['rng', 'vowelQueue', 'consonantQueue', 'charges', 'lastType', 'placed', 'spent', 'peekDropsLeft', 'freezeTicksLeft', 'seed'];
+    const fields: (keyof GameState)[] = ['rng', 'vowelQueue', 'consonantQueue', 'charges', 'lastType', 'placed', 'spent', 'reserve', 'reserveLocked', 'freezeTicksLeft', 'seed'];
     for (const field of fields) {
       const s = copy(played()) as unknown as Record<string, unknown>;
       delete s[field];
@@ -105,9 +105,36 @@ describe('restorableGame', () => {
     expect(restorableGame(saved(badQueue as unknown as GameState))).toBeNull();
   });
 
+  it('accepts a full reserve, letter or filler', () => {
+    const letter = step(createGame(11), { type: 'reserve' });
+    expect(restorableGame(saved(letter))).toEqual(letter);
+    const filler = step(step(createGame(11), { type: 'switch', to: 'filler' }), { type: 'reserve' });
+    expect(restorableGame(saved(filler))).toEqual(filler);
+  });
+
+  it('is null for a damaged reserve, piece or letter generator', () => {
+    const damage: ((s: Record<string, unknown>) => void)[] = [
+      (s) => void (s.reserve = { kind: 'banana', letter: 'A' }),
+      (s) => void (s.reserve = { kind: 'vowel', letter: null }),
+      (s) => void (s.reserve = 'A'),
+      (s) => void (s.reserveLocked = 1),
+      (s) => void (s.rng = { s: 5 }), // how it was saved before each bag had its own generator
+      (s) => void delete (s.piece as Record<string, unknown>).fromReserve,
+    ];
+    damage.forEach((hurt, i) => {
+      const s = copy(played()) as unknown as Record<string, unknown>;
+      hurt(s);
+      expect(restorableGame(saved(s as unknown as GameState)), `damage ${i}`).toBeNull();
+    });
+  });
+
+  it('is null without a sensible playing time', () => {
+    for (const elapsedMs of [undefined, -1, Number.NaN, '5']) expect(restorableGame({ ...saved(), elapsedMs } as unknown as SavedGame)).toBeNull();
+  });
+
   it('is null for anything that is not a game at all', () => {
-    expect(restorableGame({ version: STATE_VERSION, score: 0, state: {} as GameState })).toBeNull();
-    expect(restorableGame({ version: STATE_VERSION, score: 0, state: [] as unknown as GameState })).toBeNull();
+    expect(restorableGame({ version: STATE_VERSION, score: 0, elapsedMs: 0, state: {} as GameState })).toBeNull();
+    expect(restorableGame({ version: STATE_VERSION, score: 0, elapsedMs: 0, state: [] as unknown as GameState })).toBeNull();
   });
 });
 

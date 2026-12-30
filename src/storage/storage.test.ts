@@ -14,7 +14,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-const DEFAULTS = { bestScore: 0, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false }, tutorialSeen: false };
+const DEFAULTS = { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false }, tutorialSeen: false };
 
 let fake: ReturnType<typeof fakeStorage>;
 const use = (initial?: Record<string, string>): void => {
@@ -55,7 +55,7 @@ describe('load', () => {
   });
 
   it('keeps every field of a complete save', () => {
-    const saved = { bestScore: 120, streak: 3, longestStreak: 7, lastPlayedDate: '2026-11-25', daily: { date: '2026-11-25', tries: 2, best: { score: 9, words: 1, longest: 3, rows: ['GGG'] } }, settings: { muted: true, reducedMotion: true }, tutorialSeen: true };
+    const saved = { bestScore: 120, bestTimeMs: 184_000, streak: 3, longestStreak: 7, lastPlayedDate: '2026-11-25', daily: { date: '2026-11-25', tries: 2, best: { score: 9, timeMs: 61_000, words: 1, longest: 3, rows: ['GGG'] } }, settings: { muted: true, reducedMotion: true }, tutorialSeen: true };
     use({ 'word-drop': JSON.stringify(saved) });
     expect(load()).toEqual(saved);
   });
@@ -67,6 +67,15 @@ describe('load', () => {
     expect(load()).toEqual(DEFAULTS);
     expect(load()).not.toBe(load());
     expect(load().settings).not.toBe(load().settings);
+  });
+});
+
+describe('the time of the Classic best', () => {
+  it('is unknown for a save from before the game had a clock, or a damaged one, and the score is kept', () => {
+    for (const bestTimeMs of [undefined, 'x', -5, null]) {
+      use({ 'word-drop': JSON.stringify({ bestScore: 42, bestTimeMs }) });
+      expect(load()).toMatchObject({ bestScore: 42, bestTimeMs: null });
+    }
   });
 });
 
@@ -96,7 +105,7 @@ describe('settings in the saved data', () => {
 });
 
 describe('the Daily fields', () => {
-  const best = { score: 9, words: 1, longest: 3, rows: ['GGG'] };
+  const best = { score: 9, timeMs: 61_000, words: 1, longest: 3, rows: ['GGG'] };
 
   it('start with no Daily record and a longest streak of 0', () => {
     expect(load().daily).toBeNull();
@@ -118,6 +127,13 @@ describe('the Daily fields', () => {
     expect(load().daily).toEqual({ date: '2026-11-25', tries: 1, best });
     use({ 'word-drop': JSON.stringify({ daily: { date: '2026-11-25', tries: 1, best: null } }) });
     expect(load().daily).toEqual({ date: '2026-11-25', tries: 1, best: null });
+  });
+
+  it('read a Daily result from before the game had a clock as one with an unknown time', () => {
+    for (const timeMs of [undefined, 'fast', -1]) {
+      use({ 'word-drop': JSON.stringify({ daily: { date: '2026-11-25', tries: 1, best: { ...best, timeMs } } }) });
+      expect(load().daily?.best).toEqual({ ...best, timeMs: null });
+    }
   });
 
   it('drop a damaged Daily record instead of showing wrong numbers', () => {
@@ -167,7 +183,7 @@ describe('save', () => {
 });
 
 describe('saved games', () => {
-  const game = (): SavedGame => ({ version: 1, score: 12, state: createGame(7) });
+  const game = (): SavedGame => ({ version: 1, score: 12, elapsedMs: 30_000, state: createGame(7) });
 
   it('is empty when nothing was saved', () => {
     expect(loadGame('classic')).toBeNull();

@@ -120,6 +120,18 @@ describe('the layout', () => {
   it('starts every piece on the first row under the lesson card', () => {
     expect(TUTORIAL_SPAWN_ROW).toBe(TUTORIAL.coveredRows);
   });
+
+  it('puts a piece taken from the reserve on that row too', () => {
+    const s = make();
+    for (let n = 0; n < lessonNumber('reserve'); n++) {
+      solve(s);
+      s.next();
+    }
+    s.next(); // past the look-ahead explanation
+    press(s, 'reserve');
+    expect(s.state.reserve?.letter).toBe('A');
+    expect(s.state.piece).toMatchObject({ letter: 'E', row: TUTORIAL_SPAWN_ROW });
+  });
 });
 
 describe('what each lesson ends on (the numbers come from the real scoring)', () => {
@@ -152,10 +164,10 @@ describe('what each lesson ends on (the numbers come from the real scoring)', ()
     expect(seen[seen.length - 1]).toBe(5);
   });
 
-  it('premium: DOG on a x2 square is (2 + 1 + 2) x 2 = 10', () => {
+  it('premium: DOG on a ×2 square is (2 + 1 + 2) × 2 = 10', () => {
     const s = playThrough('premium');
     expect(s.score).toBe(10);
-    expect(s.card.text).toContain('x 2 = 10');
+    expect(s.card.text).toContain('× 2 = 10');
   });
 
   it('wildcard: the blank completes the word and is worth 0', () => {
@@ -170,6 +182,14 @@ describe('what each lesson ends on (the numbers come from the real scoring)', ()
     expect(s.state.spent).toBe(5);
     expect(s.evaluated.score).toBe(0);
     expect(s.shovelCaption).toBe('(-5)');
+  });
+
+  it('reserve: the kept piece comes out again and is placed, and no letters end up side by side', () => {
+    const s = playThrough('reserve');
+    expect(s.state.reserve).toBeNull();
+    expect(s.state.placed).toBe(2);
+    expect(s.state.grid[BOARD_H - 1]?.map((c) => (c?.kind === 'letter' ? c.letter : '_')).join('')).toBe('__E__A__');
+    expect(s.score).toBe(0);
   });
 
   it('finish: the free fillers close CAT', () => {
@@ -231,7 +251,7 @@ describe('forced steps: only what the lesson teaches works', () => {
     const s = make();
     const before = JSON.stringify(s.state);
     expect(press(s, 'down')).toEqual({ events: [], redraw: 'none' });
-    expect(press(s, 'peek')).toEqual({ events: [], redraw: 'none' });
+    expect(press(s, 'reserve')).toEqual({ events: [], redraw: 'none' });
     expect(JSON.stringify(s.state)).toBe(before);
   });
 
@@ -544,7 +564,7 @@ describe('leaving', () => {
       solve(s);
       s.next();
     }
-    expect(store.data).toEqual({ bestScore: 120, streak: 4, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: true, reducedMotion: true }, tutorialSeen: true });
+    expect(store.data).toEqual({ bestScore: 120, bestTimeMs: null, streak: 4, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: true, reducedMotion: true }, tutorialSeen: true });
     expect(store.gameSaves).toEqual([]);
     expect(store.clears).toEqual([]);
   });

@@ -1,54 +1,81 @@
 import { describe, expect, it } from 'vitest';
-import { FILLER_COST } from '../../core/config';
-import { createGame } from '../../core/game';
-import { buttonPreview } from '../../core/pieces';
+import { LOOK_AHEAD } from '../../core/config';
+import { createGame, step } from '../../core/game';
 import type { BadRun, WordHit } from '../../core/types';
-import { badCells, fillerCaption, markWords, poolLetters, powerupCaptions, shovelPenaltyCaption, tileFill } from './labels';
+import { badCells, blockPicture, chargesLeft, lookAhead, markWords, pieceFace, shovelPenaltyCaption, tileFill } from './labels';
 
 const word = (cells: [number, number][], closed: boolean): WordHit => ({ text: 'CAT', cells, direction: 'across', closed, points: 0 });
 const run = (cells: [number, number][]): BadRun => ({ text: 'XQ', cells, direction: 'across', penalty: 0 });
 
-describe('poolLetters (the Vowel and Consonant buttons)', () => {
-  it('shows the next letter with its points', () => {
-    expect(poolLetters({ now: 'E', then: 'Q' }, false)).toEqual([{ letter: 'E', points: 1 }]);
-    expect(poolLetters({ now: 'Q', then: 'E' }, false)).toEqual([{ letter: 'Q', points: 10 }]);
+describe('pieceFace', () => {
+  it('draws a letter, a filler and a wildcard each in their own way', () => {
+    expect(pieceFace('vowel', 'A')).toBe('letter');
+    expect(pieceFace('consonant', 'T')).toBe('letter');
+    expect(pieceFace('filler', null)).toBe('filler');
+    expect(pieceFace('wildcard', '?')).toBe('wildcard');
   });
 
-  it('adds the letter after it, also with its points, while peek is on', () => {
-    expect(poolLetters({ now: 'K', then: 'Y' }, true)).toEqual([
-      { letter: 'K', points: 5 },
-      { letter: 'Y', points: 4 },
-    ]);
-  });
-
-  it('skips a missing letter instead of showing an empty one', () => {
-    expect(poolLetters({ now: 'A', then: '' }, true)).toEqual([{ letter: 'A', points: 1 }]);
-  });
-
-  it('works on the real preview of a new game, for both buttons', () => {
-    const p = buttonPreview(createGame(3));
-    expect(poolLetters(p.vowel, true)).toHaveLength(2);
-    expect(poolLetters(p.consonant, false)).toHaveLength(1);
+  it('draws a wildcard that fell from a bag as a wildcard, although its kind is vowel or consonant', () => {
+    expect(pieceFace('vowel', '?')).toBe('wildcard');
+    expect(pieceFace('consonant', '?')).toBe('wildcard');
   });
 });
 
-describe('powerupCaptions', () => {
-  it('wraps the remaining amounts in parentheses', () => {
-    expect(powerupCaptions({ wildcard: 2, peek: 1, freeze: 0 })).toEqual({ wildcard: 'Wildcard (2)', peek: 'Peek (1)', freeze: 'Freeze (0)' });
+describe('blockPicture', () => {
+  it('shows a letter with its points', () => {
+    expect(blockPicture('vowel', 'E')).toEqual({ face: 'letter', letter: 'E', points: 1 });
+    expect(blockPicture('consonant', 'Q')).toEqual({ face: 'letter', letter: 'Q', points: 10 });
+  });
+
+  it('shows a filler as a bare dark block, with no letter and no number', () => {
+    expect(blockPicture('filler', null)).toEqual({ face: 'filler', letter: '', points: null });
+  });
+
+  it('shows a question mark for the powerup and for a wildcard from a bag', () => {
+    const wild = { face: 'wildcard', letter: '?', points: null };
+    expect(blockPicture('wildcard', '?')).toEqual(wild);
+    expect(blockPicture('consonant', '?')).toEqual(wild);
   });
 });
 
-describe('fillerCaption', () => {
-  it('says the filler is free while it costs nothing, and shows the cost otherwise', () => {
-    expect(fillerCaption(0)).toBe('free');
-    expect(fillerCaption(1)).toBe('\u22121');
+describe('lookAhead', () => {
+  it('has five vowels and five consonants', () => {
+    const ahead = lookAhead(createGame(3));
+    expect(LOOK_AHEAD).toBe(5);
+    expect(ahead.vowel).toHaveLength(5);
+    expect(ahead.consonant).toHaveLength(5);
   });
 
-  it('matches the cost in the config', () => {
-    expect(fillerCaption(FILLER_COST)).toBe(FILLER_COST === 0 ? 'free' : `\u2212${FILLER_COST}`);
+  it('starts with the letter on the button, then the four after it', () => {
+    const s = createGame(3);
+    // The vowel is falling, so it is not in its queue any more; the consonant on the button is still the head of its queue.
+    expect(lookAhead(s).vowel.map((b) => b.letter)).toEqual([s.piece?.letter, ...s.vowelQueue.slice(0, 4)]);
+    expect(lookAhead(s).consonant.map((b) => b.letter)).toEqual(s.consonantQueue.slice(0, 5));
+  });
+
+  it('keeps the lit letter the same as the button after a switch and after storing a piece', () => {
+    let s = step(createGame(3), { type: 'switch', to: 'consonant' });
+    expect(lookAhead(s).consonant[0]?.letter).toBe(s.piece?.letter);
+    s = step(s, { type: 'reserve' });
+    expect(lookAhead(s).consonant[0]?.letter).toBe(s.piece?.letter);
+    expect(lookAhead(s).vowel[0]?.letter).toBe(s.vowelQueue[0]);
+  });
+
+  it('moves up by one when a piece has landed', () => {
+    let s = createGame(3);
+    const before = lookAhead(s).vowel;
+    while (s.placed < 1) s = step(s, { type: 'drop' });
+    // The letter that was lit has been placed, so the one after it is lit now.
+    expect(lookAhead(s).vowel[0]).toEqual(before[1]);
   });
 });
 
+describe('chargesLeft', () => {
+  it('is a times sign and the number', () => {
+    expect(chargesLeft(2)).toBe('\u00d72');
+    expect(chargesLeft(0)).toBe('\u00d70');
+  });
+});
 describe('markWords', () => {
   it('marks closed words as scored and open ones as open', () => {
     const marks = markWords([word([[0, 0], [0, 1]], true), word([[1, 0]], false)]);

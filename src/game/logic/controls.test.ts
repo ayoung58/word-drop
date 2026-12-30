@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FILLER_COST, SHOVEL_COST } from '../../core/config';
+import { SHOVEL_COST } from '../../core/config';
 import { createGame, step } from '../../core/game';
 import type { GameState } from '../../core/types';
 import { BUTTON_COMMANDS, CAPTURED_KEYS, controlStates, FINISH_COMMAND, KEY_BINDINGS, PAUSE_COMMAND, RESTART_COMMAND } from './controls';
 import type { ControlId } from './controls';
 
-const IDS: ControlId[] = ['vowel', 'consonant', 'filler', 'wildcard', 'peek', 'freeze', 'shovel', 'left', 'down', 'right'];
+const IDS: ControlId[] = ['vowel', 'consonant', 'reserve', 'filler', 'wildcard', 'freeze', 'shovel', 'left', 'down', 'right'];
 const states = (s: GameState, armed = false) => controlStates(s, armed);
 
 /** A game that is over: no piece on the board. */
@@ -30,21 +30,24 @@ describe('controlStates: a new game', () => {
     for (const id of IDS) expect(c[id].disabled, id).toBe(false);
   });
 
-  it('labels the powerups with the charges left, in parentheses', () => {
-    expect(c.wildcard.top).toBe('Wildcard (2)');
-    expect(c.peek.top).toBe('Peek (2)');
-    expect(c.freeze.top).toBe('Freeze (2)');
+  it('shows the charges left beside the wildcard and the freeze icon, and the price beside the shovel', () => {
+    expect(c.wildcard.note).toBe('\u00d72');
+    expect(c.freeze.note).toBe('\u00d72');
+    expect(c.shovel.note).toBe(`\u2212${SHOVEL_COST}`);
   });
 
-  it('labels the shovel with its cost and the filler with its price', () => {
-    expect(c.shovel.top).toBe(`Shovel \u2212${SHOVEL_COST}`);
-    expect(c.filler.bottom).toBe(FILLER_COST > 0 ? `\u2212${FILLER_COST}` : 'free');
+  it('shows pictures and no words: the next letter, the dark block and the question mark', () => {
+    expect(c.vowel.block).toMatchObject({ face: 'letter', letter: createGame(1).piece?.letter });
+    expect(c.consonant.block).toMatchObject({ face: 'letter', letter: createGame(1).consonantQueue[0] });
+    expect(c.filler.block).toEqual({ face: 'filler', letter: '', points: null });
+    expect(c.wildcard.block?.face).toBe('wildcard');
+    for (const id of IDS) expect(c[id].top, id).toBeUndefined();
   });
 
-  it('shows one letter with its points on each pool button', () => {
-    expect(c.vowel.pool).toHaveLength(1);
-    expect(c.consonant.pool).toHaveLength(1);
-    expect(c.vowel.pool?.[0]?.points).toBeGreaterThan(0);
+  it('shows an empty reserve with only a faint hint', () => {
+    expect(c.reserve.block).toBeNull();
+    expect(c.reserve.hint).toBe('reserve');
+    expect(c.reserve.on).toBe(false);
   });
 });
 
@@ -94,43 +97,94 @@ describe('controlStates: wildcard', () => {
     const c = states(used);
     expect(c.wildcard.on).toBe(true);
     expect(c.wildcard.disabled).toBe(false);
-    expect(c.wildcard.top).toBe('Wildcard (1)');
+    expect(c.wildcard.note).toBe('\u00d71');
   });
 
   it('stays available to cancel even when it was the last charge', () => {
     const s = structuredClone(createGame(1));
     s.charges.wildcard = 1;
     const c = states(step(s, { type: 'wildcard' }));
-    expect(c.wildcard.top).toBe('Wildcard (0)');
+    expect(c.wildcard.note).toBe('\u00d70');
     expect(c.wildcard.on).toBe(true);
     expect(c.wildcard.disabled).toBe(false);
   });
 });
 
-describe('controlStates: peek and freeze', () => {
-  it('show as active while they run, and as inactive before', () => {
+describe('controlStates: a wildcard that fell from a bag', () => {
+  /** A game whose falling piece is a consonant wildcard. */
+  const fallen = (): GameState => {
+    const s = structuredClone(createGame(1));
+    if (s.piece) Object.assign(s.piece, { kind: 'consonant', letter: '?' });
+    return s;
+  };
+
+  it('is shown as a question mark on the button of its own bag', () => {
+    const c = states(fallen());
+    expect(c.consonant.on).toBe(true);
+    expect(c.consonant.block?.face).toBe('wildcard');
+    expect(c.wildcard.on).toBe(false);
+  });
+
+  it('switches the wildcard powerup off, because a charge would buy nothing', () => {
+    expect(states(fallen()).wildcard.disabled).toBe(true);
+  });
+
+  it('can go into the reserve', () => {
+    const s = fallen();
+    expect(states(s).reserve.disabled).toBe(false);
+    expect(states(step(s, { type: 'reserve' })).reserve.block?.face).toBe('wildcard');
+  });
+});
+
+describe('controlStates: reserve', () => {
+  const land = (s: GameState): GameState => {
+    let next = s;
+    while (next.placed === s.placed) next = step(next, { type: 'drop' });
+    return next;
+  };
+
+  it('shows the piece that was put in, and waits until something has landed', () => {
     const s = createGame(1);
-    expect(states(s).peek.on).toBe(false);
+    const put = step(s, { type: 'reserve' });
+    expect(states(put).reserve.block?.letter).toBe(s.piece?.letter);
+    expect(states(put).reserve.hint).toBeUndefined();
+    expect(states(put).reserve.disabled).toBe(true);
+    expect(states(land(put)).reserve.disabled).toBe(false);
+  });
+
+  it('keeps a type the piece has left switched off after reserving', () => {
+    const put = states(step(step(createGame(1), { type: 'switch', to: 'consonant' }), { type: 'reserve' }));
+    expect(put.vowel.disabled).toBe(true);
+    expect(put.consonant.on).toBe(true);
+  });
+
+  it('switches everything else off once the reserved piece is falling: it must be placed', () => {
+    const using = step(land(step(createGame(1), { type: 'reserve' })), { type: 'reserve' });
+    expect(using.piece?.fromReserve).toBe(true);
+    const c = states(using);
+    for (const id of ['vowel', 'consonant', 'reserve', 'filler', 'wildcard'] as const) expect(c[id].disabled, id).toBe(true);
+    for (const id of ['vowel', 'consonant', 'filler', 'wildcard'] as const) expect(c[id].on, id).toBe(false);
+    for (const id of ['left', 'down', 'right', 'freeze', 'shovel'] as const) expect(c[id].disabled, id).toBe(false);
+    // The outlined button is where the falling piece came from; it is empty again.
+    expect(c.reserve).toMatchObject({ on: true, block: null, hint: 'reserve' });
+  });
+
+  it('is off for the wildcard powerup while the reserve is empty', () => {
+    expect(states(step(createGame(1), { type: 'wildcard' })).reserve.disabled).toBe(true);
+  });
+});
+
+describe('controlStates: freeze', () => {
+  it('shows as active while it runs, and as inactive before', () => {
+    const s = createGame(1);
     expect(states(s).freeze.on).toBe(false);
-    expect(states(step(s, { type: 'peek' })).peek.on).toBe(true);
     expect(states(step(s, { type: 'freeze' })).freeze.on).toBe(true);
   });
 
-  it('are disabled when no charge is left', () => {
+  it('is disabled when no charge is left', () => {
     const s = structuredClone(createGame(1));
-    s.charges.peek = 0;
     s.charges.freeze = 0;
-    expect(states(s).peek.disabled).toBe(true);
     expect(states(s).freeze.disabled).toBe(true);
-  });
-
-  it('peek adds the letter after the next one to both pool buttons', () => {
-    const plain = states(createGame(1));
-    const peeking = states(step(createGame(1), { type: 'peek' }));
-    expect(plain.vowel.pool).toHaveLength(1);
-    expect(peeking.vowel.pool).toHaveLength(2);
-    expect(peeking.consonant.pool).toHaveLength(2);
-    expect(peeking.vowel.pool?.[0]).toEqual(plain.vowel.pool?.[0]);
   });
 });
 
@@ -184,10 +238,10 @@ describe('commands', () => {
       Q: BUTTON_COMMANDS.vowel,
       W: BUTTON_COMMANDS.consonant,
       E: BUTTON_COMMANDS.filler,
+      R: BUTTON_COMMANDS.reserve,
       ONE: BUTTON_COMMANDS.wildcard,
-      TWO: BUTTON_COMMANDS.peek,
-      THREE: BUTTON_COMMANDS.freeze,
-      FOUR: BUTTON_COMMANDS.shovel,
+      TWO: BUTTON_COMMANDS.freeze,
+      THREE: BUTTON_COMMANDS.shovel,
       P: PAUSE_COMMAND,
       ESC: PAUSE_COMMAND,
     });

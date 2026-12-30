@@ -93,13 +93,15 @@ Spare lists in `data/wordlists/` are for tests and credits. They are not shipped
 
 1. `scenes/Play.ts` `create` builds a `PlaySession` with the dictionary, the storage module, a Classic seed from `Math.random`, the mode, and today's date from `localDate(new Date())`. Daily ignores that seed and uses `dailySeed(date)` inside the session.
 2. Each frame, `update` calls `session.frame(delta)`. While the game is running, one `tick` action is sent per `FALL_INTERVAL_MS`. A long frame does not catch up with extra ticks. Pause, an armed shovel, and "tap to resume" on a continued game all work by sending no ticks.
-3. A press follows `KEY_BINDINGS` or `BUTTON_COMMANDS` in `logic/controls.ts` to a `Command`, then `session.press`.
+3. A press follows `KEY_BINDINGS` or `BUTTON_COMMANDS` in `logic/controls.ts` to a `Command`, then `session.press`. A swipe on the board becomes the same move commands: `BoardView` passes pointer positions to `SwipeTracker` in `logic/swipe.ts`, which answers with one direction per swipe.
 4. `press` routes the command: an action goes to `act`, and the others toggle pause, arm the shovel, or ask for a confirming second press (restart, finish, and, in Daily, exit).
 5. `act` and the gravity tick both end in `apply`: `step`, then `evaluate`, then `describeChange`. A landing or a switch resets the fall timer so the next piece gets a full interval. A landing or a shovel autosaves.
 6. The session returns an `Update`: a list of events, and whether to redraw `none`, `still`, or `animated`.
 7. `Play.handle` gives board events to `views/feedback.ts` and handles the rest itself (game over, restart, leave, settings). `refresh` paints `BoardView`, `ControlPanel`, `Hud`, and `PauseMenu` from the session.
 
 The same shape is used by the tutorial. `scenes/Tutorial.ts` forwards input and the clock to `TutorialSession`, and shares `feedback.ts`, `BoardView`, `ControlPanel`, and `Hud` with Play.
+
+The game clock is `elapsedMs` in the session. `frame` adds the frame time only while the game is running, so the pause menu and an armed shovel stop it without a separate timer. Core knows nothing about it.
 
 ### Scoring
 
@@ -116,7 +118,7 @@ Three different things are stored, all through the `Store` interface on `PlaySes
 | What | When | Who writes it | Who reads it |
 | --- | --- | --- | --- |
 | Game in progress, one slot per mode (`word-drop-game-classic`, `word-drop-game-daily`) | After each landing and shovel, and when leaving to the menu or the tutorial if at least one piece has landed | `toSavedGame` in `logic/saves.ts`, called from the session | `restorableGame` or `restorableDaily`. A continued piece is sent back to the top with `restartDrop`. A Daily save from another date is ignored. |
-| Classic best | Game over, when the score is higher | `concludeClassic` in the session | `menuModel` |
+| Classic best score and its time | Game over, when `beats` in `storage/best.ts` says so (higher score, or the same score in less time) | `concludeClassic` in the session | `menuModel`, and the Game Over screen |
 | Today's Daily tries, best result, and streak | First landing counts a try (`startDailyTry`). Game over records the result (`finishDaily`, which calls `countDay` in `storage/streak.ts`) | the session | `menuModel`, and the Game Over screen |
 
 `logic/saves.ts` checks `STATE_VERSION` and the shape of the board before a save is trusted. Settings and `tutorialSeen` live on the same `StoredData` object, under the key `word-drop`. `logic/settings.ts` flips sound and motion. The session and `scenes/Settings.ts` both call it, and the scene then mutes `audio`.
@@ -140,7 +142,7 @@ Finish early is a run of `fill` actions, one empty cell each `FINISH_STEP_MS`, b
 
 ## Where to look
 
-Open the file in the last column. Tests sit beside the file they cover. The Play session's tests are split by topic: `session.test.ts`, `session.menu.test.ts`, `session.daily.test.ts`, `session.saves.test.ts`.
+Open the file in the last column. Tests sit beside the file they cover. The Play session's tests are split by topic: `session.test.ts`, `session.clock.test.ts`, `session.menu.test.ts`, `session.daily.test.ts`, `session.saves.test.ts`.
 
 | You want | Open |
 | --- | --- |
@@ -149,13 +151,16 @@ Open the file in the last column. Tests sit beside the file they cover. The Play
 | Moving, falling, locking, powerups, shovel, fill, game over | `src/core/game.ts` (`createGame`, `step`, `restartDrop`) |
 | Words, bad runs, and the score | `src/core/scoring.ts` (`evaluate`) |
 | Grid, premiums, collapse, which column a piece can enter | `src/core/board.ts` |
-| Queues and one-way switching | `src/core/pieces.ts` |
+| Queues, one-way switching, the reserve, the look-ahead | `src/core/pieces.ts` |
 | The dictionary type and wildcard matching | `src/core/words.ts` |
 | Seeds, including the Daily seed | `src/core/rng.ts` |
 | Gravity, pause, shovel, confirmations, autosave, ending a game | `src/game/logic/session.ts` (`PlaySession`) |
 | "Did a word just close?" as an animation event | `src/game/logic/events.ts` |
 | Button enabled state, and which key does what | `src/game/logic/controls.ts` |
-| Tile colours, pool letters, the shovel caption | `src/game/logic/labels.ts` |
+| Tile colours, block pictures, the look-ahead lists, the shovel caption | `src/game/logic/labels.ts` |
+| Swipes into moves | `src/game/logic/swipe.ts` |
+| How a time is written | `src/game/logic/time.ts` |
+| Which result is better (score, then time) | `src/storage/best.ts` |
 | Continue / new game / first-run tutorial | `src/game/logic/menu.ts` |
 | Lesson script, then the tutorial brain | `src/game/logic/tutorialLessons.ts`, then `tutorial.ts` |
 | How to play pages | `src/game/logic/instructions.ts` |
@@ -168,6 +173,7 @@ Open the file in the last column. Tests sit beside the file they cover. The Play
 | Keys, JSON, and damaged saves | `src/storage/index.ts` |
 | The play screen's wiring | `src/game/scenes/Play.ts` |
 | Drawing the board, one tile, the ten buttons, the header | `views/BoardView.ts`, `TileView.ts`, `Buttons.ts`, `HUD.ts` |
+| Drawing a small block (buttons and look-ahead), the look-ahead column | `views/BlockView.ts`, `LookAheadView.ts` |
 | Landing squash, word pulse, and the sounds that go with them | `src/game/views/feedback.ts` |
 | Colours and layout rectangles | `src/ui/theme.ts` |
 | Loading the word list | `src/game/dictionary.ts` and `scenes/Boot.ts` |

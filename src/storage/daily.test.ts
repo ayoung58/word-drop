@@ -4,7 +4,7 @@ import { load } from './index';
 import type { DailyShare, StoredData } from './index';
 
 const base = (): StoredData => ({ ...load(), settings: { muted: false, reducedMotion: false } });
-const share = (score: number, over: Partial<DailyShare> = {}): DailyShare => ({ score, words: 2, longest: 3, rows: ['GGG'], ...over });
+const share = (score: number, over: Partial<DailyShare> = {}): DailyShare => ({ score, timeMs: 60_000, words: 2, longest: 3, rows: ['GGG'], ...over });
 
 describe('dailyToday', () => {
   it('is empty when no Daily was ever played', () => {
@@ -71,7 +71,15 @@ describe('finishDaily', () => {
     expect(dailyToday(data, '2026-11-28').best?.score).toBe(20);
   });
 
-  it('keeps the earlier result when a later try ties, so the one with fewer tries stays (the tiebreak)', () => {
+  it('gives a tied score to the faster try', () => {
+    const first = finishDaily(started(), '2026-11-28', share(20, { timeMs: 50_000 })).data;
+    expect(finishDaily(first, '2026-11-28', share(20, { timeMs: 50_001 })).newBest).toBe(false);
+    const faster = finishDaily(first, '2026-11-28', share(20, { timeMs: 49_999 }));
+    expect(faster.newBest).toBe(true);
+    expect(dailyToday(faster.data, '2026-11-28').best?.timeMs).toBe(49_999);
+  });
+
+  it('keeps the earlier result when a later try has the same score and the same time', () => {
     const first = finishDaily(started(), '2026-11-28', share(20, { rows: ['FIRST'] })).data;
     const { data, newBest } = finishDaily(startDailyTry(first, '2026-11-28'), '2026-11-28', share(20, { rows: ['SECOND'] }));
     expect(newBest).toBe(false);

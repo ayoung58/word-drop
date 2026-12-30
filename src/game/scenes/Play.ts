@@ -11,6 +11,7 @@ import type { MenuItemId, SessionEvent, Update } from '../logic/session';
 import { BoardView } from '../views/BoardView';
 import { ControlPanel } from '../views/Buttons';
 import { Hud } from '../views/HUD';
+import { LookAheadView } from '../views/LookAheadView';
 import { playChange } from '../views/feedback';
 import { PauseMenu } from '../views/PauseMenu';
 import { openInstructions } from './Instructions';
@@ -33,6 +34,7 @@ export class Play extends Phaser.Scene {
   private board!: BoardView;
   private controls!: ControlPanel;
   private hud!: Hud;
+  private lookAhead!: LookAheadView;
   private pauseMenu!: PauseMenu;
   private mode: ModeId = 'classic';
 
@@ -45,7 +47,8 @@ export class Play extends Phaser.Scene {
     this.mode = data.mode ?? 'classic';
     this.session = new PlaySession({ dict: this.registry.get('dict') as Dictionary, store: storage, seed: newSeed(), mode: this.mode, date: localDate(new Date()), resume: data.resume });
 
-    this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)));
+    this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)), (command) => this.press(command));
+    this.lookAhead = new LookAheadView(this);
     this.hud = new Hud(this, (command) => this.press(command));
     this.controls = new ControlPanel(this, (command) => this.press(command));
     // Last, so it is drawn (and receives touches) above the button rows it replaces.
@@ -57,6 +60,7 @@ export class Play extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     this.handle(this.session.frame(delta));
+    this.hud.setClock(this.session.clock);
   }
 
   private press(command: Command): void {
@@ -95,7 +99,7 @@ export class Play extends Phaser.Scene {
         audio.play('gameOver');
         break;
       case 'showGameOver':
-        this.scene.start('GameOver', { mode: event.mode, score: event.score, best: event.best, newBest: event.newBest, daily: event.daily });
+        this.scene.start('GameOver', { mode: event.mode, score: event.score, best: event.best, timeMs: event.timeMs, bestTimeMs: event.bestTimeMs, newBest: event.newBest, daily: event.daily });
         break;
       case 'restart':
         this.scene.restart({ mode: this.mode });
@@ -118,10 +122,12 @@ export class Play extends Phaser.Scene {
   private refresh(animate: boolean): void {
     const { state, evaluated, shovelArmed } = this.session;
     this.board.render(state, evaluated.words, evaluated.badRuns, shovelArmed);
+    this.lookAhead.render(state);
     this.controls.update(this.session.controls());
     const hud = this.session.hud();
     this.hud.render(hud, animate && !this.session.settings.reducedMotion);
     this.board.setFaded(hud.faded);
+    this.lookAhead.setFaded(hud.faded);
     this.pauseMenu.render(this.session.menuOpen ? this.session.menuItems() : null);
   }
 }
