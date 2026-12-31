@@ -5,6 +5,8 @@ import { buttonPreview, canUseReserve } from '../../core/pieces';
 import type { Action, GameState, PieceKind, SwitchTarget } from '../../core/types';
 import { blockPicture, chargesLeft } from './labels';
 import type { BlockPicture } from './labels';
+import { BINDABLE_ACTIONS } from './keyBindings';
+import type { BindableAction, KeyBindings } from './keyBindings';
 
 export type ControlId = 'vowel' | 'consonant' | 'reserve' | 'filler' | 'wildcard' | 'freeze' | 'shovel' | 'left' | 'down' | 'right';
 
@@ -51,22 +53,21 @@ export const PAUSE_COMMAND: Command = { type: 'pause' };
 export const RESTART_COMMAND: Command = { type: 'restart' };
 export const FINISH_COMMAND: Command = { type: 'finish' };
 
-/** Keyboard shortcuts, by Phaser key name. */
-export const KEY_BINDINGS: readonly { key: string; command: Command }[] = [
-  { key: 'LEFT', command: BUTTON_COMMANDS.left },
-  { key: 'RIGHT', command: BUTTON_COMMANDS.right },
-  { key: 'DOWN', command: BUTTON_COMMANDS.down },
-  { key: 'SPACE', command: BUTTON_COMMANDS.down },
-  { key: 'Q', command: BUTTON_COMMANDS.vowel },
-  { key: 'W', command: BUTTON_COMMANDS.consonant },
-  { key: 'E', command: BUTTON_COMMANDS.filler },
-  { key: 'R', command: BUTTON_COMMANDS.reserve },
-  { key: 'ONE', command: BUTTON_COMMANDS.wildcard },
-  { key: 'TWO', command: BUTTON_COMMANDS.freeze },
-  { key: 'THREE', command: BUTTON_COMMANDS.shovel },
-  { key: 'P', command: PAUSE_COMMAND },
-  { key: 'ESC', command: PAUSE_COMMAND },
-];
+/** Maps each bindable action to the Command it triggers. Used by Play.ts to wire up key events. */
+export const ACTION_COMMANDS: Record<BindableAction, Command> = {
+  left: BUTTON_COMMANDS.left,
+  right: BUTTON_COMMANDS.right,
+  down: BUTTON_COMMANDS.down,
+  vowel: BUTTON_COMMANDS.vowel,
+  consonant: BUTTON_COMMANDS.consonant,
+  filler: BUTTON_COMMANDS.filler,
+  reserve: BUTTON_COMMANDS.reserve,
+  wildcard: BUTTON_COMMANDS.wildcard,
+  freeze: BUTTON_COMMANDS.freeze,
+  shovel: BUTTON_COMMANDS.shovel,
+  restart: RESTART_COMMAND,
+  finish: FINISH_COMMAND,
+};
 
 /** Keys the browser would otherwise use to scroll the page. */
 export const CAPTURED_KEYS = 'LEFT,RIGHT,DOWN,UP,SPACE';
@@ -106,3 +107,7 @@ export function controlStates(state: GameState, shovelArmed: boolean): Record<Co
     right: { on: false, disabled: none },
   };
 }
+
+// Re-export so Play.ts can iterate over actions.
+export { BINDABLE_ACTIONS };
+export type { BindableAction, KeyBindings };

@@ -1,16 +1,16 @@
 import Phaser from 'phaser';
 import { GAME_H, GAME_W, PALETTE } from '../ui/theme';
 import { Boot } from './scenes/Boot';
+import { Controls } from './scenes/Controls';
 import { GameOver } from './scenes/GameOver';
 import { Instructions } from './scenes/Instructions';
 import { Menu } from './scenes/Menu';
 import { Play } from './scenes/Play';
-import { Settings } from './scenes/Settings';
 import { Tutorial } from './scenes/Tutorial';
 
 /**
  * Creates the Phaser game. Called once from src/main.ts.
- * Boot opens the Menu, which starts Play; Settings, Instructions and the Tutorial are reached from the Menu (Instructions and the Tutorial also from the pause menu and Settings).
+ * Boot opens the Menu, which starts Play; Controls replaces Settings and is reached from the Menu (settings icon) and the in-game pause menu. Instructions and Tutorial are also reachable from Controls.
  */
 export function startGame(): Phaser.Game {
   // The canvas is scaled to fit, so the page behind it must match to avoid visible bars.
@@ -22,7 +22,7 @@ export function startGame(): Phaser.Game {
     height: GAME_H,
     backgroundColor: PALETTE.bg,
     parent: 'app',
-    scene: [Boot, Menu, Play, GameOver, Settings, Instructions, Tutorial],
+    scene: [Boot, Menu, Play, GameOver, Controls, Instructions, Tutorial],
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

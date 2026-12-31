@@ -564,7 +564,8 @@ describe('leaving', () => {
       solve(s);
       s.next();
     }
-    expect(store.data).toEqual({ bestScore: 120, bestTimeMs: null, streak: 4, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: true, reducedMotion: true }, tutorialSeen: true });
+    expect(store.data).toMatchObject({ bestScore: 120, bestTimeMs: null, streak: 4, longestStreak: 0, lastPlayedDate: '', daily: null, tutorialSeen: true });
+    expect(store.data.settings).toMatchObject({ muted: true, reducedMotion: true });
     expect(store.gameSaves).toEqual([]);
     expect(store.clears).toEqual([]);
   });

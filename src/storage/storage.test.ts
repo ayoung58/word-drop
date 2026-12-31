@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame } from '../core/game';
+import { DEFAULT_KEY_BINDINGS } from '../game/logic/keyBindings';
 import { clearGame, load, loadGame, save, saveGame } from './index';
 import type { SavedGame } from './index';
 
@@ -14,7 +15,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-const DEFAULTS = { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false }, tutorialSeen: false };
+const DEFAULTS = { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false, swipeEnabled: true, keyBindings: DEFAULT_KEY_BINDINGS }, tutorialSeen: false };
 
 let fake: ReturnType<typeof fakeStorage>;
 const use = (initial?: Record<string, string>): void => {
@@ -55,7 +56,7 @@ describe('load', () => {
   });
 
   it('keeps every field of a complete save', () => {
-    const saved = { bestScore: 120, bestTimeMs: 184_000, streak: 3, longestStreak: 7, lastPlayedDate: '2026-11-25', daily: { date: '2026-11-25', tries: 2, best: { score: 9, timeMs: 61_000, words: 1, longest: 3, rows: ['GGG'] } }, settings: { muted: true, reducedMotion: true }, tutorialSeen: true };
+    const saved = { bestScore: 120, bestTimeMs: 184_000, streak: 3, longestStreak: 7, lastPlayedDate: '2026-11-25', daily: { date: '2026-11-25', tries: 2, best: { score: 9, timeMs: 61_000, words: 1, longest: 3, rows: ['GGG'] } }, settings: { muted: true, reducedMotion: true, swipeEnabled: false, keyBindings: { ...DEFAULT_KEY_BINDINGS, left: 'A' } }, tutorialSeen: true };
     use({ 'word-drop': JSON.stringify(saved) });
     expect(load()).toEqual(saved);
   });
@@ -80,27 +81,34 @@ describe('the time of the Classic best', () => {
 });
 
 describe('settings in the saved data', () => {
-  it('defaults to sound on and full motion', () => {
-    expect(load().settings).toEqual({ muted: false, reducedMotion: false });
+  it('defaults to sound on, full motion, swipe on, and the default key bindings', () => {
+    expect(load().settings).toMatchObject({ muted: false, reducedMotion: false, swipeEnabled: true });
+    expect(load().settings.keyBindings).toEqual(DEFAULT_KEY_BINDINGS);
   });
 
   it('fills in a setting that an older save does not have, keeping the ones it has', () => {
     use({ 'word-drop': JSON.stringify({ bestScore: 5, settings: { muted: true } }) });
-    expect(load().settings).toEqual({ muted: true, reducedMotion: false });
+    expect(load().settings).toMatchObject({ muted: true, reducedMotion: false, swipeEnabled: true });
   });
 
   it('ignores a setting with the wrong type, and a settings field that is not an object', () => {
     use({ 'word-drop': JSON.stringify({ settings: { muted: 'yes', reducedMotion: 1 } }) });
-    expect(load().settings).toEqual({ muted: false, reducedMotion: false });
+    expect(load().settings).toMatchObject({ muted: false, reducedMotion: false });
     use({ 'word-drop': JSON.stringify({ settings: 'loud' }) });
-    expect(load().settings).toEqual({ muted: false, reducedMotion: false });
+    expect(load().settings).toMatchObject({ muted: false, reducedMotion: false });
     use({ 'word-drop': JSON.stringify({ settings: null }) });
-    expect(load().settings).toEqual({ muted: false, reducedMotion: false });
+    expect(load().settings).toMatchObject({ muted: false, reducedMotion: false });
   });
 
-  it('are saved and read back', () => {
-    save({ ...DEFAULTS, settings: { muted: true, reducedMotion: false } });
-    expect(load().settings).toEqual({ muted: true, reducedMotion: false });
+  it('are saved and read back (boolean settings)', () => {
+    save({ ...DEFAULTS, settings: { ...DEFAULTS.settings, muted: true, reducedMotion: false } });
+    expect(load().settings).toMatchObject({ muted: true, reducedMotion: false });
+  });
+
+  it('key bindings are saved and read back', () => {
+    const custom = { ...DEFAULT_KEY_BINDINGS, left: 'A', right: 'D' };
+    save({ ...DEFAULTS, settings: { ...DEFAULTS.settings, keyBindings: custom } });
+    expect(load().settings.keyBindings).toEqual(custom);
   });
 });
 

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { SHOVEL_COST } from '../../core/config';
 import { createGame, step } from '../../core/game';
 import type { GameState } from '../../core/types';
-import { BUTTON_COMMANDS, CAPTURED_KEYS, controlStates, FINISH_COMMAND, KEY_BINDINGS, PAUSE_COMMAND, RESTART_COMMAND } from './controls';
+import { ACTION_COMMANDS, BINDABLE_ACTIONS, BUTTON_COMMANDS, CAPTURED_KEYS, controlStates, FINISH_COMMAND, RESTART_COMMAND } from './controls';
 import type { ControlId } from './controls';
+import { DEFAULT_KEY_BINDINGS } from './keyBindings';
 
 const IDS: ControlId[] = ['vowel', 'consonant', 'reserve', 'filler', 'wildcard', 'freeze', 'shovel', 'left', 'down', 'right'];
 const states = (s: GameState, armed = false) => controlStates(s, armed);
@@ -228,35 +229,33 @@ describe('commands', () => {
     expect(BUTTON_COMMANDS.shovel).toEqual({ type: 'shovel' });
   });
 
-  it('binds the keys in the controls table of the roadmap', () => {
-    const keyed = Object.fromEntries(KEY_BINDINGS.map((b) => [b.key, b.command]));
-    expect(keyed).toEqual({
-      LEFT: BUTTON_COMMANDS.left,
-      RIGHT: BUTTON_COMMANDS.right,
-      DOWN: BUTTON_COMMANDS.down,
-      SPACE: BUTTON_COMMANDS.down,
-      Q: BUTTON_COMMANDS.vowel,
-      W: BUTTON_COMMANDS.consonant,
-      E: BUTTON_COMMANDS.filler,
-      R: BUTTON_COMMANDS.reserve,
-      ONE: BUTTON_COMMANDS.wildcard,
-      TWO: BUTTON_COMMANDS.freeze,
-      THREE: BUTTON_COMMANDS.shovel,
-      P: PAUSE_COMMAND,
-      ESC: PAUSE_COMMAND,
-    });
+  it('maps every bindable action to a command via ACTION_COMMANDS', () => {
+    for (const a of BINDABLE_ACTIONS) expect(ACTION_COMMANDS[a], a).toBeDefined();
   });
 
-  it('has no restart key, so a stray key cannot lose a game', () => {
-    expect(KEY_BINDINGS.some((b) => b.command === RESTART_COMMAND)).toBe(false);
-  });
-
-  it('has no finish key either: ending a game early must always be a deliberate button press', () => {
-    expect(KEY_BINDINGS.some((b) => b.command === FINISH_COMMAND)).toBe(false);
-  });
-
-  it('has a finish command that is its own session command, not a core action', () => {
+  it('maps restart and finish to their own session commands, not core actions', () => {
+    expect(ACTION_COMMANDS.restart).toEqual(RESTART_COMMAND);
+    expect(ACTION_COMMANDS.finish).toEqual(FINISH_COMMAND);
+    expect(RESTART_COMMAND).toEqual({ type: 'restart' });
     expect(FINISH_COMMAND).toEqual({ type: 'finish' });
+  });
+
+  it('ships with default bindings for all twelve bindable actions', () => {
+    for (const a of BINDABLE_ACTIONS) {
+      expect(DEFAULT_KEY_BINDINGS[a], a).toBeTruthy();
+    }
+  });
+
+  it('defaults: restart is R and finish is F (require double-press to confirm)', () => {
+    expect(DEFAULT_KEY_BINDINGS.restart).toBe('R');
+    expect(DEFAULT_KEY_BINDINGS.finish).toBe('F');
+  });
+
+  it('defaults: reserve is S, movement stays on arrow keys', () => {
+    expect(DEFAULT_KEY_BINDINGS.reserve).toBe('S');
+    expect(DEFAULT_KEY_BINDINGS.left).toBe('LEFT');
+    expect(DEFAULT_KEY_BINDINGS.right).toBe('RIGHT');
+    expect(DEFAULT_KEY_BINDINGS.down).toBe('DOWN');
   });
 
   it('stops the browser scrolling on every key the game uses for movement', () => {

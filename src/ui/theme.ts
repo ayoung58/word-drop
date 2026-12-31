@@ -155,7 +155,7 @@ export const HOLD_REPEAT = {
 
 /**
  * The pause menu replaces the three button rows under the board, so the whole board stays visible while the game is paused.
- * Seven buttons: two columns (Resume, Exit / End game, How to play), then one row of three (Tutorial, Sound, Motion).
+ * Six buttons in three rows of two: Resume/Exit, End game/How to play, Tutorial/Controls.
  */
 const PAUSE_MENU_GAP = 8;
 export const PAUSE_MENU = (() => {
@@ -163,17 +163,17 @@ export const PAUSE_MENU = (() => {
   const bottom = LAYOUT.moveY + LAYOUT.moveH;
   const panel: Rect = { x: PAD_X, y: top, w: GAME_W - PAD_X * 2, h: bottom - top };
   const half = (panel.w - PAUSE_MENU_GAP) / 2;
-  const third = (panel.w - PAUSE_MENU_GAP * 2) / 3;
-  // Three rows of touch-sized buttons, centred in the panel.
+  // Three rows of two touch-sized buttons, vertically centred in the panel.
   const used = TOUCH * 3 + PAUSE_MENU_GAP * 2;
   const y0 = top + (panel.h - used) / 2;
   const rowY = (row: number): number => y0 + row * (TOUCH + PAUSE_MENU_GAP);
-  const buttons: (Rect & { labelSize: number })[] = Array.from({ length: 7 }, (_, i) =>
-    i < 4
-      ? { x: panel.x + (i % 2) * (half + PAUSE_MENU_GAP), y: rowY(Math.floor(i / 2)), w: half, h: TOUCH, labelSize: 13 }
-      : // The narrow buttons get smaller type so "Motion: Reduced" fits.
-        { x: panel.x + (i - 4) * (third + PAUSE_MENU_GAP), y: rowY(2), w: third, h: TOUCH, labelSize: 11 },
-  );
+  const buttons: (Rect & { labelSize: number })[] = Array.from({ length: 6 }, (_, i) => ({
+    x: panel.x + (i % 2) * (half + PAUSE_MENU_GAP),
+    y: rowY(Math.floor(i / 2)),
+    w: half,
+    h: TOUCH,
+    labelSize: 13,
+  }));
   return { panel, buttons } as const;
 })();
 /** The main menu: title, best and streak, three wide buttons, and the settings icon in the top right corner. */
@@ -220,6 +220,38 @@ export const SETTINGS_LAYOUT = {
   buttons: [0, 1, 2, 3].map((i): Rect => ({ x: PAD_X, y: 150 + i * 68, w: GAME_W - PAD_X * 2, h: 56 })),
   back: { x: PAD_X, y: 574, w: GAME_W - PAD_X * 2, h: 48 } as Rect,
 } as const;
+
+/**
+ * The Controls panel: Sound/Motion/Swipe toggles, then a two-column grid of key-binding rows,
+ * then a Save button (only enabled when no binding is missing), then a Back button.
+ */
+export const CONTROLS_LAYOUT = (() => {
+  const contentW = GAME_W - PAD_X * 2;
+  const colGap = 8;
+  const colW = (contentW - colGap) / 2;
+  const badgeW = 50;
+  const badgeH = 32;
+  const rowH = TOUCH; // 44 — meets the touch-target rule
+  const bindingsStart = 154;
+
+  return {
+    titleY: 35,
+    /** Three toggle buttons (Sound, Motion, Swipe) across the full content width. */
+    toggles: rowRects(3, 72, 44, 8),
+    sectionLabelY: 134,
+    bindingsStart,
+    rowH,
+    colW,
+    colGap,
+    badgeW,
+    badgeH,
+    /** Left edge of each column. */
+    colX: [PAD_X, PAD_X + colW + colGap] as [number, number],
+    /** Save key bindings (full width). Disabled while any binding is missing. */
+    save: { x: PAD_X, y: 440, w: contentW, h: 44 } as Rect,
+    back: { x: PAD_X, y: 580, w: contentW, h: 44 } as Rect,
+  } as const;
+})();
 
 /**
  * The tutorial screen. The lesson card sits over the top `coveredRows` rows of the board (lessons keep their action

@@ -16,7 +16,6 @@ import { describeChange } from './events';
 import type { ChangeEvent } from './events';
 import { shovelPenaltyCaption } from './labels';
 import { restorableDaily, restorableGame, toSavedGame } from './saves';
-import { changeSetting, settingLabel } from './settings';
 import { shareResult, shareText } from './share';
 import { SteerHold } from './steer';
 import type { SteerDir } from './steer';
@@ -100,8 +99,8 @@ export type SessionEvent =
   | { type: 'instructions' }
   /** Tutorial was pressed in the pause menu (the game has been saved): leave the game and start the tutorial. */
   | { type: 'startTutorial' }
-  /** Sound or Motion changed: apply it (mute the audio, change the animations). */
-  | { type: 'settingsChanged' };
+  /** Controls was pressed in the pause menu (the game has been saved): open the Controls panel. */
+  | { type: 'openControls' };
 
 /** How much of the screen to redraw. 'animated' lets the score count up. */
 export type Redraw = 'none' | 'still' | 'animated';
@@ -124,7 +123,7 @@ export interface HudModel {
   status: string;
 }
 
-export type MenuItemId = 'resume' | 'exit' | 'finish' | 'instructions' | 'tutorial' | 'sound' | 'motion';
+export type MenuItemId = 'resume' | 'exit' | 'finish' | 'instructions' | 'tutorial' | 'controls';
 
 /** One button of the pause menu. The list is in reading order, two per row. */
 export interface MenuItem {
@@ -393,7 +392,7 @@ export class PlaySession {
     }
   }
 
-  /** The seven buttons of the pause menu and what they say right now. */
+  /** The six buttons of the pause menu and what they say right now. */
   menuItems(): MenuItem[] {
     const finishArmed = this.finishArmed;
     const exitArmed = this.exitArmed;
@@ -403,8 +402,7 @@ export class PlaySession {
       { id: 'finish', label: finishArmed ? 'Tap again' : 'End game', armed: finishArmed },
       { id: 'instructions', label: 'How to play', armed: false },
       { id: 'tutorial', label: 'Tutorial', armed: false },
-      { id: 'sound', label: settingLabel('muted', this.current), armed: false },
-      { id: 'motion', label: settingLabel('reducedMotion', this.current), armed: false },
+      { id: 'controls', label: 'Controls', armed: false },
     ];
   }
 
@@ -422,10 +420,8 @@ export class PlaySession {
         return this.requestFinish();
       case 'instructions':
         return { events: [{ type: 'instructions' }], redraw: 'none' };
-      case 'sound':
-        return this.change('muted');
-      case 'motion':
-        return this.change('reducedMotion');
+      case 'controls':
+        return this.leaveSaved('openControls');
     }
   }
 
@@ -516,18 +512,13 @@ export class PlaySession {
   }
 
   /**
-   * Leaving from the pause menu, to the main menu or on to the tutorial: the game is saved so it can be continued
-   * (a game with no landed piece is not worth saving). The tutorial never touches the save, so Continue is still there after it.
+   * Leaving from the pause menu (exit, tutorial, controls): the game is saved so it can be continued
+   * (a game with no landed piece is not worth saving). The tutorial/controls scene never touches the save.
    */
-  private leaveSaved(event: 'exitToMenu' | 'startTutorial'): Update {
+  private leaveSaved(event: 'exitToMenu' | 'startTutorial' | 'openControls'): Update {
     if (this.game.placed > 0) this.autosave();
     else this.store.clearGame(this.mode);
     return { events: [{ type: event }], redraw: 'none' };
-  }
-
-  private change(key: keyof Settings): Update {
-    this.current = changeSetting(this.store, key);
-    return { events: [{ type: 'settingsChanged' }], redraw: 'still' };
   }
 
   /** Runs one action through core, then works out what changed. */

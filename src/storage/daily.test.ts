@@ -3,7 +3,7 @@ import { dailyToday, finishDaily, startDailyTry } from './daily';
 import { load } from './index';
 import type { DailyShare, StoredData } from './index';
 
-const base = (): StoredData => ({ ...load(), settings: { muted: false, reducedMotion: false } });
+const base = (): StoredData => ({ ...load() });
 const share = (score: number, over: Partial<DailyShare> = {}): DailyShare => ({ score, timeMs: 60_000, words: 2, longest: 3, rows: ['GGG'], ...over });
 
 describe('dailyToday', () => {

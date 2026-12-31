@@ -1,6 +1,10 @@
 // Helpers shared by the screen-logic tests. Not game code: only *.test.ts files import it.
-import type { ModeId, SavedGame, StoredData } from '../../storage';
+import type { ModeId, SavedGame, Settings, StoredData } from '../../storage';
 import type { Store } from './session';
+import { DEFAULT_KEY_BINDINGS } from './keyBindings';
+
+/** Accepts the full StoredData or a partial form where `settings` may omit new fields. */
+export type FakeStoreInit = Partial<Omit<StoredData, 'settings'>> & { settings?: Partial<Settings> };
 
 export interface FakeStore extends Store {
   /** Every record written with `save`, in order. */
@@ -14,17 +18,23 @@ export interface FakeStore extends Store {
   clears: ModeId[];
 }
 
+const DEFAULT_SETTINGS: Settings = { muted: false, reducedMotion: false, swipeEnabled: true, keyBindings: DEFAULT_KEY_BINDINGS };
+
 /** A store that lives in memory and remembers what was written, so tests need no browser storage. */
-export function fakeStore(initial: Partial<StoredData> = {}): FakeStore {
+export function fakeStore(initial: FakeStoreInit = {}): FakeStore {
+  // Deep-merge settings so callers that only specify { muted: true } still get the full Settings object.
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...(initial.settings ?? {}) };
+  const { settings: _ignored, ...rest } = initial;
+  void _ignored;
   const store: FakeStore = {
     saves: [],
-    data: { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: { muted: false, reducedMotion: false }, tutorialSeen: false, ...initial },
+    data: { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings, tutorialSeen: false, ...rest },
     games: {},
     gameSaves: [],
     clears: [],
-    load: (): StoredData => ({ ...store.data, settings: { ...store.data.settings } }),
+    load: (): StoredData => ({ ...store.data, settings: { ...store.data.settings, keyBindings: { ...store.data.settings.keyBindings } } }),
     save: (d: StoredData): void => {
-      store.data = { ...d, settings: { ...d.settings } };
+      store.data = { ...d, settings: { ...d.settings, keyBindings: { ...d.settings.keyBindings } } };
       store.saves.push({ ...d });
     },
     loadGame: (mode: ModeId): SavedGame | null => {

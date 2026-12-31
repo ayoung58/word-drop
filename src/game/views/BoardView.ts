@@ -17,6 +17,8 @@ export class BoardView {
   private readonly scene: Phaser.Scene;
   /** The Motion setting: no squash, pulse or glide. The board is still drawn, it just does not move. */
   private reduced = false;
+  /** Whether board swipe gestures are active (the player can toggle this in Controls). */
+  private swipeActive = true;
   private readonly swipe = new SwipeTracker();
   private readonly onSwipe: (command: Command) => void;
   /** The finger that started the swipe, so a second finger on a button cannot steer it. */
@@ -46,7 +48,7 @@ export class BoardView {
       .setInteractive()
       .on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         // Asked before the tap is handled, because the tap puts the shovel away: digging must not also move the piece.
-        if (!this.targeting) {
+        if (!this.targeting && this.swipeActive) {
           this.swipe.begin(pointer.x, pointer.y);
           this.swipePointer = pointer.id;
         }
@@ -94,6 +96,11 @@ export class BoardView {
 
   setReducedMotion(reduced: boolean): void {
     this.reduced = reduced;
+  }
+
+  setSwipeEnabled(enabled: boolean): void {
+    this.swipeActive = enabled;
+    if (!enabled) this.swipe.end();
   }
 
   /** Fades the whole board (cells and falling piece), used while the pause menu is open. */

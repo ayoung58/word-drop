@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { audio } from '../../audio';
 import type { Dictionary } from '../../core/words';
 import * as storage from '../../storage';
-import { KEY_BINDINGS, CAPTURED_KEYS } from '../logic/controls';
+import { ACTION_COMMANDS, BINDABLE_ACTIONS, BUTTON_COMMANDS, CAPTURED_KEYS, PAUSE_COMMAND } from '../logic/controls';
 import type { Command } from '../logic/controls';
 import { currentSettings } from '../logic/settings';
 import { TutorialSession } from '../logic/tutorial';
@@ -72,16 +72,31 @@ export class Tutorial extends Phaser.Scene {
     const kb = this.input.keyboard;
     if (!kb) return;
     kb.addCapture(CAPTURED_KEYS);
-    // Pause (P, Esc) is bound too, and the session ignores it: there is nothing to pause in a lesson.
-    for (const { key, command } of KEY_BINDINGS) {
-      if (key === 'LEFT' || key === 'RIGHT') {
-        const dir = key === 'LEFT' ? 'left' : 'right';
-        kb.on(`keydown-${key}`, () => this.steer(dir, true));
-        kb.on(`keyup-${key}`, () => this.steer(dir, false));
-      } else {
-        kb.on(`keydown-${key}`, () => this.press(command));
-      }
+
+    // Space is a secondary drop key — always active.
+    kb.on('keydown-SPACE', () => this.press(BUTTON_COMMANDS.down));
+    // Pause (P, Esc) is always bound; the tutorial session ignores it.
+    kb.on('keydown-P', () => this.press(PAUSE_COMMAND));
+    kb.on('keydown-ESC', () => this.press(PAUSE_COMMAND));
+
+    const bindings = currentSettings(storage).keyBindings;
+    const leftKey = bindings.left;
+    const rightKey = bindings.right;
+    if (leftKey) {
+      kb.on(`keydown-${leftKey}`, () => this.steer('left', true));
+      kb.on(`keyup-${leftKey}`, () => this.steer('left', false));
     }
+    if (rightKey) {
+      kb.on(`keydown-${rightKey}`, () => this.steer('right', true));
+      kb.on(`keyup-${rightKey}`, () => this.steer('right', false));
+    }
+    for (const action of BINDABLE_ACTIONS) {
+      if (action === 'left' || action === 'right') continue;
+      const key = bindings[action];
+      if (!key) continue;
+      kb.on(`keydown-${key}`, () => this.press(ACTION_COMMANDS[action]));
+    }
+
     this.game.events.on('blur', () => {
       this.steer('left', false);
       this.steer('right', false);

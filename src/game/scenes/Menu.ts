@@ -75,7 +75,7 @@ export class Menu extends Phaser.Scene {
     dailyButton.update(model.daily.triesLine ? { top: 'Daily', bottom: model.daily.triesLine } : { top: 'Daily' });
 
     new Button(this, { ...MENU.howTo, labelSize: 18, pressDelay: 80, onPress: () => openInstructions(this) }).update({ top: 'How to play' });
-    new Button(this, { ...MENU.settings, icon: 'settings', pressDelay: 80, onPress: () => this.scene.start('Settings') });
+    new Button(this, { ...MENU.settings, icon: 'settings', pressDelay: 80, onPress: () => this.scene.start('Controls', { from: 'Menu' }) });
 
     dialog = new ContinueDialog(this);
   }

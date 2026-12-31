@@ -240,13 +240,13 @@ describe('finishing early with reduced motion', () => {
 });
 
 describe('the pause menu', () => {
-  it('opens with the Pause command and shows seven items in a fixed order', () => {
+  it('opens with the Pause command and shows six items in a fixed order', () => {
     const s = make();
     expect(s.menuOpen).toBe(false);
     s.press(PAUSE_COMMAND);
     expect(s.menuOpen).toBe(true);
-    expect(s.menuItems().map((i) => i.id)).toEqual(['resume', 'exit', 'finish', 'instructions', 'tutorial', 'sound', 'motion']);
-    expect(s.menuItems().map((i) => i.label)).toEqual(['Resume', 'Exit to menu', 'End game', 'How to play', 'Tutorial', 'Sound: On', 'Motion: Full']);
+    expect(s.menuItems().map((i) => i.id)).toEqual(['resume', 'exit', 'finish', 'instructions', 'tutorial', 'controls']);
+    expect(s.menuItems().map((i) => i.label)).toEqual(['Resume', 'Exit to menu', 'End game', 'How to play', 'Tutorial', 'Controls']);
   });
 
   it('is not open while the shovel is armed (that is a pause, but not the menu)', () => {
@@ -267,9 +267,8 @@ describe('the pause menu', () => {
 
   it('does nothing when its items are pressed while it is closed (a stray tap cannot exit or end the game)', () => {
     const s = make();
-    for (const id of ['resume', 'exit', 'finish', 'instructions', 'tutorial', 'sound', 'motion'] as const) expect(s.menu(id)).toEqual(NOTHING);
+    for (const id of ['resume', 'exit', 'finish', 'instructions', 'tutorial', 'controls'] as const) expect(s.menu(id)).toEqual(NOTHING);
     expect(s.finishArmed).toBe(false);
-    expect(s.settings.muted).toBe(false);
   });
 
   it('blocks the header Restart and Finish buttons while it is open', () => {
@@ -289,37 +288,22 @@ describe('the pause menu', () => {
     expect(s.menuOpen).toBe(true);
   });
 
-  describe('Sound and Motion', () => {
-    it('switch the setting, save it, say so, and keep the menu open', () => {
-      const store = fakeStore({ bestScore: 9 });
+  describe('Controls', () => {
+    it('saves the game and emits openControls, like Tutorial', () => {
+      const store = fakeStore();
+      const s = make(store);
+      land(s, 2);
+      s.togglePause();
+      expect(s.menu('controls')).toEqual({ events: [{ type: 'openControls' }], redraw: 'none' });
+      expect(store.gameSaves.length).toBeGreaterThan(0);
+    });
+
+    it('does not save a game with nothing placed', () => {
+      const store = fakeStore();
       const s = make(store);
       s.togglePause();
-      const u = s.menu('sound');
-      expect(u.events).toEqual([{ type: 'settingsChanged' }]);
-      expect(s.settings).toEqual({ muted: true, reducedMotion: false });
-      expect(store.data.settings.muted).toBe(true);
-      expect(store.data.bestScore).toBe(9);
-      expect(s.menuOpen).toBe(true);
-      s.menu('motion');
-      expect(s.settings.reducedMotion).toBe(true);
-      expect(store.data.settings).toEqual({ muted: true, reducedMotion: true });
-    });
-
-    it('change the labels, and switch back on a second press', () => {
-      const s = make();
-      s.togglePause();
-      s.menu('sound');
-      s.menu('motion');
-      expect(s.menuItems().map((i) => i.label).slice(5)).toEqual(['Sound: Off', 'Motion: Reduced']);
-      s.menu('sound');
-      expect(s.settings.muted).toBe(false);
-    });
-
-    it('start from the saved settings', () => {
-      const s = make(fakeStore({ settings: { muted: true, reducedMotion: true } }));
-      expect(s.settings).toEqual({ muted: true, reducedMotion: true });
-      s.togglePause();
-      expect(s.menuItems().slice(5).map((i) => i.label)).toEqual(['Sound: Off', 'Motion: Reduced']);
+      s.menu('controls');
+      expect(store.gameSaves).toEqual([]);
     });
   });
 

@@ -3,7 +3,7 @@ import { audio } from '../../audio';
 import type { Dictionary } from '../../core/words';
 import * as storage from '../../storage';
 import type { ModeId } from '../../storage';
-import { CAPTURED_KEYS, KEY_BINDINGS } from '../logic/controls';
+import { ACTION_COMMANDS, BINDABLE_ACTIONS, BUTTON_COMMANDS, CAPTURED_KEYS, PAUSE_COMMAND } from '../logic/controls';
 import { localDate } from '../logic/dates';
 import type { Command } from '../logic/controls';
 import { PlaySession } from '../logic/session';
@@ -76,17 +76,37 @@ export class Play extends Phaser.Scene {
     if (!kb) return;
     // Stop the browser from scrolling the page with the arrow keys and space.
     kb.addCapture(CAPTURED_KEYS);
-    for (const { key, command } of KEY_BINDINGS) {
-      // Left and right are held, not tapped: Phaser's keydown does not repeat, so the session times the repeats.
-      if (key === 'LEFT' || key === 'RIGHT') {
-        const dir = key === 'LEFT' ? 'left' : 'right';
-        kb.on(`keydown-${key}`, () => this.steer(dir, true));
-        kb.on(`keyup-${key}`, () => this.steer(dir, false));
-      } else {
-        kb.on(`keydown-${key}`, () => this.press(command));
-      }
+
+    // Space is a secondary drop key — always active, not user-configurable.
+    kb.on('keydown-SPACE', () => this.press(BUTTON_COMMANDS.down));
+
+    // Pause is always P and ESC — not rebindable, so they can never be lost.
+    kb.on('keydown-P', () => this.press(PAUSE_COMMAND));
+    kb.on('keydown-ESC', () => this.press(PAUSE_COMMAND));
+
+    const bindings = this.session.settings.keyBindings;
+
+    // Left and right are held, not tapped: Phaser's keydown does not repeat,
+    // so the session times the hold repeats (see SteerHold).
+    const leftKey = bindings.left;
+    const rightKey = bindings.right;
+    if (leftKey) {
+      kb.on(`keydown-${leftKey}`, () => this.steer('left', true));
+      kb.on(`keyup-${leftKey}`, () => this.steer('left', false));
     }
-    // A key released while the window is in the background never sends keyup, and the piece would keep sliding.
+    if (rightKey) {
+      kb.on(`keydown-${rightKey}`, () => this.steer('right', true));
+      kb.on(`keyup-${rightKey}`, () => this.steer('right', false));
+    }
+
+    for (const action of BINDABLE_ACTIONS) {
+      if (action === 'left' || action === 'right') continue; // handled above
+      const key = bindings[action];
+      if (!key) continue;
+      kb.on(`keydown-${key}`, () => this.press(ACTION_COMMANDS[action]));
+    }
+
+    // A key released while the window is in the background never sends keyup, so the piece would keep sliding.
     this.game.events.on('blur', () => {
       this.steer('left', false);
       this.steer('right', false);
@@ -100,9 +120,10 @@ export class Play extends Phaser.Scene {
 
   /** Passes the saved settings to the audio and the board. */
   private applySettings(): void {
-    const { muted, reducedMotion } = this.session.settings;
+    const { muted, reducedMotion, swipeEnabled } = this.session.settings;
     audio.setMuted(muted);
     this.board.setReducedMotion(reducedMotion);
+    this.board.setSwipeEnabled(swipeEnabled);
   }
 
   /** Plays what the session asked for, then redraws as far as it asked. */
@@ -132,8 +153,8 @@ export class Play extends Phaser.Scene {
       case 'startTutorial':
         this.scene.start('Tutorial');
         break;
-      case 'settingsChanged':
-        this.applySettings();
+      case 'openControls':
+        this.scene.start('Controls', { from: 'Play', mode: this.mode });
         break;
     }
   }

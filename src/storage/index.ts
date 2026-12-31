@@ -2,12 +2,20 @@
 // Everything goes through this module so the backend (localStorage, Capacitor
 // Preferences, cloud) can be swapped without touching game logic.
 import type { GameState } from '../core/types';
+import { DEFAULT_KEY_BINDINGS, readKeyBindings } from '../game/logic/keyBindings';
+import type { KeyBindings } from '../game/logic/keyBindings';
+
+export type { KeyBindings };
 
 export interface Settings {
   /** All sound off. */
   muted: boolean;
   /** No squash, pulse, count-up or glide animations. */
   reducedMotion: boolean;
+  /** Board swipe gestures enabled (useful to toggle off on mobile when using a keyboard). */
+  swipeEnabled: boolean;
+  /** Which keyboard key fires each bindable action. */
+  keyBindings: KeyBindings;
 }
 
 /** What is kept of a finished Daily game, enough to show and share it without the board. */
@@ -66,7 +74,7 @@ const KEY = 'word-drop';
 // The game in progress has its own keys: it changes on every landing, and writing it must never touch the best score or settings.
 const gameKey = (mode: ModeId): string => `${KEY}-game-${mode}`;
 
-const DEFAULT_SETTINGS: Settings = { muted: false, reducedMotion: false };
+const DEFAULT_SETTINGS: Settings = { muted: false, reducedMotion: false, swipeEnabled: true, keyBindings: DEFAULT_KEY_BINDINGS };
 const DEFAULTS: StoredData = { bestScore: 0, bestTimeMs: null, streak: 0, longestStreak: 0, lastPlayedDate: '', daily: null, settings: DEFAULT_SETTINGS, tutorialSeen: false };
 
 /** A fresh copy each time, so nobody can change the defaults by changing what they were given. */
@@ -78,6 +86,8 @@ function readSettings(raw: unknown): Settings {
   return {
     muted: typeof found.muted === 'boolean' ? found.muted : DEFAULT_SETTINGS.muted,
     reducedMotion: typeof found.reducedMotion === 'boolean' ? found.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
+    swipeEnabled: typeof found.swipeEnabled === 'boolean' ? found.swipeEnabled : DEFAULT_SETTINGS.swipeEnabled,
+    keyBindings: readKeyBindings(found.keyBindings),
   };
 }
 

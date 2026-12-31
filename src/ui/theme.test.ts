@@ -194,8 +194,8 @@ function expectNoOverlap(rects: Rect[]): void {
 }
 
 describe('the pause menu layout', () => {
-  it('has seven touch-sized buttons that do not overlap and sit inside the panel', () => {
-    expect(PAUSE_MENU.buttons).toHaveLength(7);
+  it('has six touch-sized buttons that do not overlap and sit inside the panel', () => {
+    expect(PAUSE_MENU.buttons).toHaveLength(6);
     expectTouchable([...PAUSE_MENU.buttons]);
     expectNoOverlap([...PAUSE_MENU.buttons]);
     for (const b of PAUSE_MENU.buttons) expect(inside(b, PAUSE_MENU.panel)).toBe(true);
