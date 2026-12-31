@@ -24,6 +24,8 @@ export interface ButtonOptions {
   bottomSize?: number;
   /** Hold the button to fire onPress again: first after `delay` ms, then every `interval` ms. */
   repeat?: { delay: number; interval: number };
+  /** The finger lifted, or slid off. Left and right use this to end a hold. */
+  onRelease?: () => void;
   /**
    * Delay the `onPress` callback by this many milliseconds after the visual press.
    * Use on scene-switching buttons: without it the scene changes before Phaser renders the pressed state.
@@ -116,6 +118,7 @@ export class Button {
     if (!this.pressed) return;
     this.pressed = false;
     this.redraw();
+    this.o.onRelease?.();
   }
 
   private redraw(): void {
@@ -251,7 +254,7 @@ export class ControlPanel {
   private readonly buttons = {} as Record<ControlId, Button>;
 
   /** Every press is handed to `press` as a command; the session decides what it means. */
-  constructor(scene: Phaser.Scene, press: (command: Command) => void) {
+  constructor(scene: Phaser.Scene, press: (command: Command) => void, steer: (dir: 'left' | 'right', down: boolean) => void) {
     const rows: [ControlId[], Rect[]][] = [
       [['vowel', 'consonant', 'reserve', 'filler'], BUTTON_ROWS.switch],
       [['wildcard', 'freeze', 'shovel'], BUTTON_ROWS.power],
@@ -261,7 +264,17 @@ export class ControlPanel {
       ids.forEach((id, i) => {
         const rect = rects[i];
         if (!rect) return;
-        this.buttons[id] = new Button(scene, { ...rect, icon: ICONS[id], block: BLOCKS[id], repeat: REPEAT[id], onPress: () => press(BUTTON_COMMANDS[id]) });
+        // Left and right report down and up, so the session can tell a tap from a hold and freeze the fall while held.
+        // Their repeats are timed by the session, not by this button.
+        const sideways = id === 'left' || id === 'right';
+        this.buttons[id] = new Button(scene, {
+          ...rect,
+          icon: ICONS[id],
+          block: BLOCKS[id],
+          repeat: sideways ? undefined : REPEAT[id],
+          onPress: () => (sideways ? steer(id, true) : press(BUTTON_COMMANDS[id])),
+          onRelease: sideways ? () => steer(id, false) : undefined,
+        });
       });
     }
   }

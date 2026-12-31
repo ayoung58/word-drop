@@ -82,7 +82,8 @@ describe('rule 3: the screen draws state and sends actions, it does not decide',
   });
 
   it('does not let the play screen use timers: the session counts time from the frames it is given', () => {
-    // Button hold-to-repeat (Buttons.ts) is touch feel and only repeats a press, and the Game Over screen
+    // The Down button's hold-to-repeat (Buttons.ts) is touch feel and only repeats a press. Left and right
+    // are timed by the session instead, and the Game Over screen
     // has its own short input guard, so neither is checked here.
     expect(offenders((p) => p === '/src/game/scenes/Play.ts' || p === '/src/game/views/HUD.ts', /\bdelayedCall\b|\baddEvent\b|\bsetTimeout\b/)).toEqual([]);
   });

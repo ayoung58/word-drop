@@ -120,7 +120,7 @@ export function buildLessons(rule: PenaltyRule = PENALTY_RULE): Lesson[] {
         moveTo(BOTTOM, 5, 'A piece is falling slowly. Press Right, or swipe right on the board, to slide it above the marked square.'),
         dropInto(BOTTOM, 5, 'Press Down or swipe down to drop it one row, or wait and gravity will do it. It stops on the floor or another tile.'),
       ],
-      outro: 'One swipe is one step. Hold a button to repeat it. With a keyboard, use the arrow keys and Space.',
+      outro: 'One swipe is one step. Hold left or right to keep moving: the piece waits until you let go. With a keyboard, use the arrow keys and Space.',
     },
     {
       id: 'switch',

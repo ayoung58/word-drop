@@ -50,9 +50,29 @@ describe('movement and falling', () => {
     expect(piece(run(createGame(1), ...times(10, { type: 'moveRight' }))).col).toBe(7);
   });
 
-  it('cannot move into an occupied cell', () => {
+  it('skips a blocked column on the top row and lands in the next open one', () => {
+    // The user's example. _ empty, a letter filled, and the piece starts on the ^.
+    // _ _ _ A ^ _ B _
+    const s = createGame(1);
+    piece(s).col = 4;
+    setCell(s.grid, 0, 3, { kind: 'letter', letter: 'A' });
+    setCell(s.grid, 0, 6, { kind: 'letter', letter: 'B' });
+    expect(piece(step(s, { type: 'moveLeft' })).col).toBe(2);
+    expect(piece(run(s, { type: 'moveRight' }, { type: 'moveRight' })).col).toBe(7);
+  });
+
+  it('stays put on the top row when every column that way is blocked', () => {
     const s = createGame(1);
     setCell(s.grid, 0, 2, { kind: 'filler' });
+    setCell(s.grid, 0, 1, { kind: 'filler' });
+    setCell(s.grid, 0, 0, { kind: 'filler' });
+    expect(piece(step(s, { type: 'moveLeft' })).col).toBe(3);
+  });
+
+  it('does not skip an occupied cell once the piece has fallen below the top row', () => {
+    let s = step(createGame(1), { type: 'tick' });
+    expect(piece(s).row).toBe(1);
+    setCell(s.grid, 1, 2, { kind: 'filler' });
     expect(piece(step(s, { type: 'moveLeft' })).col).toBe(3);
   });
 

@@ -153,6 +153,7 @@ The score is now: words, minus bad-run penalties, minus filler costs, minus shov
 ### 2.9 Look-ahead, reserve, clock and swiping (December 2026)
 
 - [x] **Swipe.** One swipe on the board moves the piece one cell left, right or down, by touch or mouse. The arrow buttons and keys stay. No swipe starts while the shovel is armed, so a sliding finger cannot move the piece while digging.
+- [x] **Hold to steer.** Holding left or right repeats the move, and the piece does not fall until the hold ends. A tap still moves one column. On the top row, a full column is skipped.
 - [x] **Look-ahead always on.** 5 consonants and 5 vowels in a column beside the board, each group bordered and labelled, with its first letter (the one on the button) faintly lit. Peek is gone. The two pools now have separate random sequences, because otherwise using a consonant would change the vowels already on show.
 - [x] **Cleaner buttons.** Vowel, consonant, filler, wildcard and reserve show a small block; freeze and shovel show icons drawn in code. Counts read `×2`, and the shovel reads `−5`.
 - [x] **Reserve.** The rules are in GDD section 3.

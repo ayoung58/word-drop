@@ -117,6 +117,17 @@ function spawn(s: GameState): void {
 function move(s: GameState, dir: -1 | 1): void {
   const p = s.piece;
   if (!p) return;
+  // On the top row a full column is skipped, so the piece can still reach an open column past it.
+  // Lower down an occupied cell is a wall: the piece cannot slide through a tile.
+  if (p.row === 0) {
+    for (let col = p.col + dir; col >= 0 && col < BOARD_W; col += dir) {
+      if (isFree(s.grid, 0, col)) {
+        p.col = col;
+        return;
+      }
+    }
+    return;
+  }
   const col = p.col + dir;
   if (col >= 0 && col < BOARD_W && isFree(s.grid, p.row, col)) p.col = col;
 }

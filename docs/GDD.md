@@ -15,7 +15,7 @@ Word Drop is a falling-letter puzzle where you build a crossword as you play. Ea
 
 ## 3. Core rules
 
-- **Grid:** 8 columns by 10 rows. One piece falls at a time. Move it left or right, or drop it faster, with the arrow buttons or by swiping on the board (one swipe is one cell).
+- **Grid:** 8 columns by 10 rows. One piece falls at a time. Move it left or right, or drop it faster, with the arrow buttons or by swiping on the board (one swipe is one cell). A tap moves one column. Holding left or right keeps moving, and the piece does not fall until you let go, so you can reach the far side first. On the top row, a column whose top is already filled is skipped, so the piece can still reach an open column past it.
 - **Piece type:** each new piece starts as the last type you chose (vowel, consonant or filler). Filler stays selected after it lands, the same way vowel and consonant do, until you switch. A wildcard does not count as a choice: the piece after it goes back to the previous type. You can switch type, but once you leave a type you cannot return to it for that piece. Switching restarts the drop from the top. After a piece lands, all types are available again for the next one.
 - **Look-ahead:** the next 5 consonants and the next 5 vowels are always shown in a column to the right of the board, consonants on top. Each group has a border and a label (CONS, VOWEL), and and its first letter is faintly lit: it is the same letter as on the button. The two pools have separate random sequences, so using a consonant never changes the coming vowels.
 - **Reserve:** one slot that holds a vowel, a consonant, a filler or a wildcard that fell from a bag. The Wildcard powerup cannot be stored, so choosing it means using the charge or switching away.

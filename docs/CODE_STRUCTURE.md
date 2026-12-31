@@ -93,7 +93,7 @@ Spare lists in `data/wordlists/` are for tests and credits. They are not shipped
 
 1. `scenes/Play.ts` `create` builds a `PlaySession` with the dictionary, the storage module, a Classic seed from `Math.random`, the mode, and today's date from `localDate(new Date())`. Daily ignores that seed and uses `dailySeed(date)` inside the session.
 2. Each frame, `update` calls `session.frame(delta)`. While the game is running, one `tick` action is sent per `FALL_INTERVAL_MS`. A long frame does not catch up with extra ticks. Pause, an armed shovel, and "tap to resume" on a continued game all work by sending no ticks.
-3. A press follows `KEY_BINDINGS` or `BUTTON_COMMANDS` in `logic/controls.ts` to a `Command`, then `session.press`. A swipe on the board becomes the same move commands: `BoardView` passes pointer positions to `SwipeTracker` in `logic/swipe.ts`, which answers with one direction per swipe.
+3. A press follows `KEY_BINDINGS` or `BUTTON_COMMANDS` in `logic/controls.ts` to a `Command`, then `session.press`. A swipe on the board becomes the same move commands: `BoardView` passes pointer positions to `SwipeTracker` in `logic/swipe.ts`, which answers with one direction per swipe. Left and right report down and up, not only a press: `SteerHold` in `logic/steer.ts` counts the repeats, and while either is held `frame` does not advance the fall gap.
 4. `press` routes the command: an action goes to `act`, and the others toggle pause, arm the shovel, or ask for a confirming second press (restart, finish, and, in Daily, exit).
 5. `act` and the gravity tick both end in `apply`: `step`, then `evaluate`, then `describeChange`. A landing or a switch resets the fall timer so the next piece gets a full interval. A landing or a shovel autosaves.
 6. The session returns an `Update`: a list of events, and whether to redraw `none`, `still`, or `animated`.
@@ -159,6 +159,7 @@ Open the file in the last column. Tests sit beside the file they cover. The Play
 | Button enabled state, and which key does what | `src/game/logic/controls.ts` |
 | Tile colours, block pictures, the look-ahead lists, the shovel caption | `src/game/logic/labels.ts` |
 | Swipes into moves | `src/game/logic/swipe.ts` |
+| Hold-to-repeat for left and right | `src/game/logic/steer.ts` |
 | How a time is written | `src/game/logic/time.ts` |
 | Which result is better (score, then time) | `src/storage/best.ts` |
 | Continue / new game / first-run tutorial | `src/game/logic/menu.ts` |

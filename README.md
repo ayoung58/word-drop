@@ -33,7 +33,7 @@ If it does not load, allow Node.js through the Windows firewall for private netw
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Move | Swipe left / right on the board, or the left / right buttons | Arrow keys |
+| Move | Swipe left / right on the board, or the left / right buttons (hold to keep moving) | Arrow keys (hold to keep moving) |
 | Drop | Swipe down, or the down button (hold to repeat) | Down arrow or Space |
 | Switch piece type | Vowel / consonant / filler buttons | Q / W / E |
 | Reserve | Reserve button: stores the falling piece, or brings back the stored one | R |

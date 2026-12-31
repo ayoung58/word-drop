@@ -50,7 +50,7 @@ export class Play extends Phaser.Scene {
     this.board = new BoardView(this, (row, col) => this.handle(this.session.tapCell(row, col)), (command) => this.press(command));
     this.lookAhead = new LookAheadView(this);
     this.hud = new Hud(this, (command) => this.press(command));
-    this.controls = new ControlPanel(this, (command) => this.press(command));
+    this.controls = new ControlPanel(this, (command) => this.press(command), (dir, down) => this.steer(dir, down));
     // Last, so it is drawn (and receives touches) above the button rows it replaces.
     this.pauseMenu = new PauseMenu(this, (id) => this.pressMenu(id));
     this.applySettings();
@@ -76,7 +76,26 @@ export class Play extends Phaser.Scene {
     if (!kb) return;
     // Stop the browser from scrolling the page with the arrow keys and space.
     kb.addCapture(CAPTURED_KEYS);
-    for (const { key, command } of KEY_BINDINGS) kb.on(`keydown-${key}`, () => this.press(command));
+    for (const { key, command } of KEY_BINDINGS) {
+      // Left and right are held, not tapped: Phaser's keydown does not repeat, so the session times the repeats.
+      if (key === 'LEFT' || key === 'RIGHT') {
+        const dir = key === 'LEFT' ? 'left' : 'right';
+        kb.on(`keydown-${key}`, () => this.steer(dir, true));
+        kb.on(`keyup-${key}`, () => this.steer(dir, false));
+      } else {
+        kb.on(`keydown-${key}`, () => this.press(command));
+      }
+    }
+    // A key released while the window is in the background never sends keyup, and the piece would keep sliding.
+    this.game.events.on('blur', () => {
+      this.steer('left', false);
+      this.steer('right', false);
+    });
+  }
+
+  private steer(dir: 'left' | 'right', down: boolean): void {
+    if (down) this.handle(this.session.steerDown(dir));
+    else this.session.steerUp(dir);
   }
 
   /** Passes the saved settings to the audio and the board. */

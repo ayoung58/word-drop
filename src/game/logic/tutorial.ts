@@ -11,13 +11,15 @@ import { evaluate } from '../../core/scoring';
 import type { Action, Evaluation, GameState, Piece } from '../../core/types';
 import type { Dictionary } from '../../core/words';
 import type { StoredData } from '../../storage';
-import { controlStates } from './controls';
+import { BUTTON_COMMANDS, controlStates } from './controls';
 import type { Command, ControlId, ControlState } from './controls';
 import { describeChange } from './events';
 import type { ChangeEvent } from './events';
 import { shovelPenaltyCaption } from './labels';
 import type { MenuItem, MenuItemId, Redraw } from './session';
 import { FINISH_STEP_MS } from './session';
+import { SteerHold } from './steer';
+import type { SteerDir } from './steer';
 import { LESSONS, TUTORIAL_SPAWN_ROW } from './tutorialLessons';
 import type { Lesson, Step, StepCheck, StepView } from './tutorialLessons';
 
@@ -137,6 +139,7 @@ export class TutorialSession {
   private isPaused = false;
   private sinceTick = 0;
   private sinceFill = 0;
+  private readonly steer = new SteerHold();
 
   constructor(o: TutorialOptions) {
     this.dict = o.dict;
@@ -258,11 +261,23 @@ export class TutorialSession {
 
   // What the player does -------------------------------------------------------------------------------
 
+  /** Left or right went down: one move, if the step allows it. A hold then repeats, and the fall waits. */
+  steerDown(dir: SteerDir): TutorialUpdate {
+    const update = this.press(dir === 'left' ? BUTTON_COMMANDS.left : BUTTON_COMMANDS.right);
+    if (this.phase === 'step' && !this.isPaused && this.allows(dir)) this.steer.start(dir);
+    return update;
+  }
+
+  steerUp(dir: SteerDir): void {
+    this.steer.stop(dir);
+  }
+
   press(command: Command): TutorialUpdate {
     if (this.phase === 'left') return NOTHING;
     // Pause works at any point (step or lesson-done), not during the fill-in.
     if (command.type === 'pause' && !this.isFinishing) {
       this.isPaused = !this.isPaused;
+      this.steer.clear();
       return STILL;
     }
     if (this.phase !== 'step' || this.isFinishing || this.isPaused) return NOTHING;
@@ -315,10 +330,18 @@ export class TutorialSession {
     // fallMs because gravity would fight the two-press flag mechanic.
     const fallMs = step.fallMs ?? (step.done !== undefined ? this.lessonAt(this.lessonNo).fallMs : undefined);
     if (fallMs !== undefined && !this.isShovelArmed) {
-      this.sinceTick += deltaMs;
-      if (this.sinceTick >= fallMs) {
-        this.sinceTick = 0;
-        update = this.run({ type: 'tick' });
+      if (this.steer.held) {
+        const dir = this.steer.direction;
+        if (dir && this.allows(dir)) {
+          const action: Action = { type: dir === 'left' ? 'moveLeft' : 'moveRight' };
+          for (let i = 0; i < this.steer.takeRepeats(deltaMs); i++) update = join(update, this.run(action));
+        }
+      } else {
+        this.sinceTick += deltaMs;
+        if (this.sinceTick >= fallMs) {
+          this.sinceTick = 0;
+          update = this.run({ type: 'tick' });
+        }
       }
     }
     return update;
@@ -387,6 +410,7 @@ export class TutorialSession {
     this.isFinishing = false;
     this.sinceTick = 0;
     this.sinceFill = 0;
+    this.steer.clear();
     this.notice = null;
     this.settleAhead();
   }

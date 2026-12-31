@@ -37,7 +37,8 @@ const PAGES: InstructionPage[] = [
     title: 'THE GOAL',
     text: [
       `Pieces fall one at a time onto a board of ${BOARD_W} by ${BOARD_H}. Each one is a vowel, a consonant or a dark filler block.`,
-      'Move it with the arrow buttons, or swipe on the board: one swipe left, right or down is one step.',
+      'Move it with the arrow buttons, or swipe on the board: one swipe left, right or down is one step. Hold left or right to keep moving: the piece waits until you let go.',
+      'On the top row, a column that is already full is skipped, so the piece can still reach an open column past it.',
       'Build words across (left to right) and down (top to bottom), like a crossword.',
       'Your score is live: it goes up when you make words and down when you break them.',
     ],

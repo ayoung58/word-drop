@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setCell } from '../../core/board';
 import { BOARD_H, BOARD_W, FALL_INTERVAL_MS, SHOVEL_COST } from '../../core/config';
+import { HOLD_REPEAT } from '../../ui/theme';
 import { createDictionary } from '../../core/words';
 import { BUTTON_COMMANDS, PAUSE_COMMAND, RESTART_COMMAND } from './controls';
 import { GAME_OVER_DELAY_MS, PlaySession, RESTART_CONFIRM_MS } from './session';
@@ -37,6 +38,43 @@ function playToGameOver(s: PlaySession): number {
   }
   return presses;
 }
+
+describe('holding left or right', () => {
+  it('a tap moves one column and does not keep moving', () => {
+    const s = make();
+    const start = piece(s).col;
+    s.steerDown('right');
+    s.frame(HOLD_REPEAT.right.delay - 1);
+    s.steerUp('right');
+    s.frame(HOLD_REPEAT.right.interval * 4);
+    expect(piece(s).col).toBe(start + 1);
+  });
+
+  it('a hold keeps moving, and the piece does not fall until the hold ends', () => {
+    const s = make();
+    s.steerDown('right');
+    // Longer than a fall, and long enough to cross from the centre to the right wall.
+    s.frame(FALL_INTERVAL_MS * 2);
+    expect(piece(s).row).toBe(0);
+    expect(piece(s).col).toBe(BOARD_W - 1);
+    s.steerUp('right');
+    s.frame(FALL_INTERVAL_MS);
+    expect(piece(s).row).toBe(1);
+  });
+
+  it('the fall timer carries on from where it stopped, rather than starting over', () => {
+    const s = make();
+    s.frame(FALL_INTERVAL_MS - 100);
+    s.steerDown('left');
+    s.frame(500);
+    expect(piece(s).row).toBe(0);
+    s.steerUp('left');
+    s.frame(99);
+    expect(piece(s).row).toBe(0);
+    s.frame(1);
+    expect(piece(s).row).toBe(1);
+  });
+});
 
 describe('gravity', () => {
   it('moves the piece down one row each time the interval has passed', () => {

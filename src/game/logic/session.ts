@@ -18,6 +18,8 @@ import { shovelPenaltyCaption } from './labels';
 import { restorableDaily, restorableGame, toSavedGame } from './saves';
 import { changeSetting, settingLabel } from './settings';
 import { shareResult, shareText } from './share';
+import { SteerHold } from './steer';
+import type { SteerDir } from './steer';
 import { formatTime } from './time';
 
 /** Lets the last landing animation play before the Game Over screen replaces the board. */
@@ -172,6 +174,8 @@ export class PlaySession {
   private result: GameOverResult | null = null;
   /** Daily: a try is counted on the first landing, not when the game opens. */
   private dailyTryCounted = false;
+  /** Left or right is being held. While it is, the fall gap does not advance. */
+  private readonly steer = new SteerHold();
 
   constructor(o: SessionOptions) {
     this.dict = o.dict;
@@ -271,13 +275,19 @@ export class PlaySession {
       this.sinceFill += deltaMs;
       update = merge(update, this.fill());
     } else if (!this.isPaused && !this.isWaiting && !this.game.over) {
-      this.sinceTick += deltaMs;
       // Capped like gravity is: a tab left in the background comes back as one very long frame, and nobody played then.
       this.elapsedMs += Math.min(deltaMs, this.fallIntervalMs);
-      // At most one tick per frame, even after a long frame (a backgrounded tab): no catching up in a burst.
-      if (this.sinceTick >= this.fallIntervalMs) {
-        this.sinceTick = 0;
-        update = merge(update, this.apply({ type: 'tick' }));
+      if (this.steer.held) {
+        // The fall gap is frozen while left or right is held, so the piece can cross the board before it drops.
+        // The clock keeps running: holding is still playing time.
+        update = merge(update, this.repeatSteer(deltaMs));
+      } else {
+        this.sinceTick += deltaMs;
+        // At most one tick per frame, even after a long frame (a backgrounded tab): no catching up in a burst.
+        if (this.sinceTick >= this.fallIntervalMs) {
+          this.sinceTick = 0;
+          update = merge(update, this.apply({ type: 'tick' }));
+        }
       }
     }
     return update;
@@ -292,6 +302,18 @@ export class PlaySession {
     return this.apply(action);
   }
 
+  /** Left or right went down: one move now. The fall gap stays frozen until it comes up. */
+  steerDown(dir: SteerDir): Update {
+    const update = this.act({ type: dir === 'left' ? 'moveLeft' : 'moveRight' });
+    if (!this.locked() && !this.menuOpen) this.steer.start(dir);
+    return update;
+  }
+
+  /** Left or right came up. The fall gap carries on from where it stopped. */
+  steerUp(dir: SteerDir): void {
+    this.steer.stop(dir);
+  }
+
   /** Opens or closes the pause menu. Pressing it while the shovel is armed just cancels the shovel. */
   togglePause(): Update {
     if (this.locked()) return NOTHING;
@@ -303,6 +325,7 @@ export class PlaySession {
     }
     // Closing the menu starts the game; a continued game that was waiting no longer needs to.
     if (!this.isPaused) this.isWaiting = false;
+    this.steer.clear();
     return STILL;
   }
 
@@ -312,6 +335,7 @@ export class PlaySession {
     // Arming the shovel pauses the game; cancelling it resumes.
     this.isPaused = this.isShovelArmed;
     this.isWaiting = false;
+    this.steer.clear();
     return STILL;
   }
 
@@ -507,6 +531,16 @@ export class PlaySession {
   }
 
   /** Runs one action through core, then works out what changed. */
+  /** The extra moves of a held left or right. The first move already happened on the way down. */
+  private repeatSteer(deltaMs: number): Update {
+    const dir = this.steer.direction;
+    if (!dir) return NOTHING;
+    let update = NOTHING;
+    const action: Action = { type: dir === 'left' ? 'moveLeft' : 'moveRight' };
+    for (let i = 0; i < this.steer.takeRepeats(deltaMs); i++) update = merge(update, this.apply(action));
+    return update;
+  }
+
   private apply(action: Action): Update {
     const before = this.game;
     const previousWords = this.evaluation.words;

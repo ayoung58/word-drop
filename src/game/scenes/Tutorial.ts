@@ -45,7 +45,7 @@ export class Tutorial extends Phaser.Scene {
     this.ring = new FocusRing(this);
     // Skip button lives at the restart-icon slot; Pause has its normal icon and opens the two-item menu.
     this.hud = new Hud(this, (command) => this.press(command), () => this.handle(this.session.skip()));
-    this.controls = new ControlPanel(this, (command) => this.press(command));
+    this.controls = new ControlPanel(this, (command) => this.press(command), (dir, down) => this.steer(dir, down));
     // After the board, so it covers the top rows and catches the touches on them.
     this.card = new LessonCard(this, () => this.handle(this.session.next()));
     // Last: drawn above everything so it catches touches in the button-rows area while open.
@@ -73,7 +73,24 @@ export class Tutorial extends Phaser.Scene {
     if (!kb) return;
     kb.addCapture(CAPTURED_KEYS);
     // Pause (P, Esc) is bound too, and the session ignores it: there is nothing to pause in a lesson.
-    for (const { key, command } of KEY_BINDINGS) kb.on(`keydown-${key}`, () => this.press(command));
+    for (const { key, command } of KEY_BINDINGS) {
+      if (key === 'LEFT' || key === 'RIGHT') {
+        const dir = key === 'LEFT' ? 'left' : 'right';
+        kb.on(`keydown-${key}`, () => this.steer(dir, true));
+        kb.on(`keyup-${key}`, () => this.steer(dir, false));
+      } else {
+        kb.on(`keydown-${key}`, () => this.press(command));
+      }
+    }
+    this.game.events.on('blur', () => {
+      this.steer('left', false);
+      this.steer('right', false);
+    });
+  }
+
+  private steer(dir: 'left' | 'right', down: boolean): void {
+    if (down) this.handle(this.session.steerDown(dir));
+    else this.session.steerUp(dir);
   }
 
   private handle(update: TutorialUpdate): void {

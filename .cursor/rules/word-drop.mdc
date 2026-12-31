@@ -34,6 +34,8 @@ Word Drop is a mobile-first falling-letter word puzzle. Pieces (vowel, consonant
 - Pieces fall at one fixed speed (FALL_INTERVAL_MS). The game does not speed up.
 - Game time: starts at 0 for each new game, stops in the pause menu and while a shovel tile is being chosen, and runs during Freeze. It is saved with an unfinished game and with the best score. On equal scores the faster time wins, in Classic and Daily (src/storage/best.ts). The clock lives in the session, not in core.
 - One swipe on the board moves the piece one cell (left, right or down), the same as one press of an arrow button.
+- On the top row, left or right skips a column whose top cell is filled and moves to the next open column. Below the top row, an occupied cell stops the move.
+- Holding left or right (button or key) repeats the move, and the fall gap does not advance until the hold ends. A tap moves once.
 - Score = closed words minus bad-run penalties minus filler costs minus shovel costs. It can go down when a word is broken.
 
 ## How to work
