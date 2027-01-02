@@ -110,11 +110,19 @@ export class Button {
     });
   }
 
-  private release(): void {
+  /**
+   * Cancels any active hold-repeat without changing the visual pressed state or firing onRelease.
+   * Used by ControlPanel to stop the down-button repeat when a piece lands.
+   */
+  cancelRepeat(): void {
     this.delayTimer?.remove();
     this.repeatTimer?.remove();
     this.delayTimer = null;
     this.repeatTimer = null;
+  }
+
+  private release(): void {
+    this.cancelRepeat();
     if (!this.pressed) return;
     this.pressed = false;
     this.redraw();
@@ -253,7 +261,13 @@ const BLOCKS: Partial<Record<ControlId, BlockSize>> = { vowel: BLOCK.button, con
 export class ControlPanel {
   private readonly buttons = {} as Record<ControlId, Button>;
 
-  /** Every press is handed to `press` as a command; the session decides what it means. */
+  /**
+   * Every press is handed to `press` as a command.
+   * Left and right report press-down and release to `steer` so the session can manage hold behaviour
+   * (SteerHold freezes the fall gap while held).
+   * Down uses the Button's own built-in repeat so the timer stays in Buttons.ts; call `releaseDown()`
+   * to cancel the repeat when a piece lands so the next piece does not fast-drop automatically.
+   */
   constructor(scene: Phaser.Scene, press: (command: Command) => void, steer: (dir: 'left' | 'right', down: boolean) => void) {
     const rows: [ControlId[], Rect[]][] = [
       [['vowel', 'consonant', 'reserve', 'filler'], BUTTON_ROWS.switch],
@@ -264,19 +278,25 @@ export class ControlPanel {
       ids.forEach((id, i) => {
         const rect = rects[i];
         if (!rect) return;
-        // Left and right report down and up, so the session can tell a tap from a hold and freeze the fall while held.
-        // Their repeats are timed by the session, not by this button.
-        const sideways = id === 'left' || id === 'right';
+        const lateral = id === 'left' || id === 'right';
         this.buttons[id] = new Button(scene, {
           ...rect,
           icon: ICONS[id],
           block: BLOCKS[id],
-          repeat: sideways ? undefined : REPEAT[id],
-          onPress: () => (sideways ? steer(id, true) : press(BUTTON_COMMANDS[id])),
-          onRelease: sideways ? () => steer(id, false) : undefined,
+          repeat: REPEAT[id],
+          onPress: () => (lateral ? steer(id as 'left' | 'right', true) : press(BUTTON_COMMANDS[id])),
+          onRelease: lateral ? () => steer(id as 'left' | 'right', false) : undefined,
         });
       });
     }
+  }
+
+  /**
+   * Cancels the down button's hold-repeat without releasing it visually.
+   * Called when a piece lands so the next piece does not start fast-dropping automatically.
+   */
+  releaseDown(): void {
+    this.buttons.down?.cancelRepeat();
   }
 
   /** Draws the state of every button, as decided by controlStates. */

@@ -38,6 +38,14 @@ export class Play extends Phaser.Scene {
   private pauseMenu!: PauseMenu;
   private mode: ModeId = 'classic';
 
+  /**
+   * Whether the keyboard drop key is currently being held down.
+   * Cleared on every landing so the next piece does not fast-drop automatically;
+   * the player must release and re-press to start dropping the new piece fast.
+   * (The button version is handled by Button.cancelRepeat via controls.releaseDown().)
+   */
+  private downHeld = false;
+
   constructor() {
     super('Play');
   }
@@ -78,10 +86,16 @@ export class Play extends Phaser.Scene {
     kb.addCapture(CAPTURED_KEYS);
 
     // Space is a secondary drop key — always active, not user-configurable.
-    kb.on('keydown-SPACE', () => this.press(BUTTON_COMMANDS.down));
+    // It uses the same downHeld flag so it also clears on landing.
+    kb.on('keydown-SPACE', (event: KeyboardEvent) => {
+      if (event.repeat && !this.downHeld) return;
+      this.downHeld = true;
+      this.press(BUTTON_COMMANDS.down);
+    });
+    kb.on('keyup-SPACE', () => { this.downHeld = false; });
 
-    // Pause is always P and ESC — not rebindable, so they can never be lost.
-    kb.on('keydown-P', () => this.press(PAUSE_COMMAND));
+    // ESC is always a fallback pause key that can never be lost, even if the player
+    // rebinds their configured pause action to a different key.
     kb.on('keydown-ESC', () => this.press(PAUSE_COMMAND));
 
     const bindings = this.session.settings.keyBindings;
@@ -99,8 +113,24 @@ export class Play extends Phaser.Scene {
       kb.on(`keyup-${rightKey}`, () => this.steer('right', false));
     }
 
+    // Down (drop) is held too, but unlike left/right it does NOT freeze the fall gap.
+    // After a landing the hold is cleared so the next piece only fast-drops when the
+    // player explicitly re-presses (see clearDownHold called from handle()).
+    const downKey = bindings.down;
+    if (downKey) {
+      kb.on(`keydown-${downKey}`, (event: KeyboardEvent) => {
+        // event.repeat is true when the browser is auto-repeating a held key.
+        // If downHeld was cleared by a landing, treat further auto-repeats as stale
+        // and ignore them until the player lifts the key and presses again.
+        if (event.repeat && !this.downHeld) return;
+        this.downHeld = true;
+        this.press(BUTTON_COMMANDS.down);
+      });
+      kb.on(`keyup-${downKey}`, () => { this.downHeld = false; });
+    }
+
     for (const action of BINDABLE_ACTIONS) {
-      if (action === 'left' || action === 'right') continue; // handled above
+      if (action === 'left' || action === 'right' || action === 'down') continue; // handled above
       const key = bindings[action];
       if (!key) continue;
       kb.on(`keydown-${key}`, () => this.press(ACTION_COMMANDS[action]));
@@ -110,11 +140,12 @@ export class Play extends Phaser.Scene {
     this.game.events.on('blur', () => {
       this.steer('left', false);
       this.steer('right', false);
+      this.downHeld = false;
     });
   }
 
-  private steer(dir: 'left' | 'right', down: boolean): void {
-    if (down) this.handle(this.session.steerDown(dir));
+  private steer(dir: 'left' | 'right', buttonDown: boolean): void {
+    if (buttonDown) this.handle(this.session.steerDown(dir));
     else this.session.steerUp(dir);
   }
 
@@ -128,8 +159,20 @@ export class Play extends Phaser.Scene {
 
   /** Plays what the session asked for, then redraws as far as it asked. */
   private handle(update: Update): void {
-    for (const event of update.events) this.play(event);
+    for (const event of update.events) {
+      this.play(event);
+      // When a piece lands, clear the down hold so the next piece only fast-drops
+      // when the player explicitly re-presses (lifting finger counts as re-press).
+      if (event.type === 'landed') this.clearDownHold();
+    }
     if (update.redraw !== 'none') this.refresh(update.redraw === 'animated');
+  }
+
+  private clearDownHold(): void {
+    // keyboard hold: just clear the flag; autorepeat events will be ignored until key is released
+    this.downHeld = false;
+    // button hold: cancel the Button's internal repeat timer without releasing the button visually
+    this.controls.releaseDown();
   }
 
   private play(event: SessionEvent): void {

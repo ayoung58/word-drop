@@ -233,22 +233,24 @@ describe('commands', () => {
     for (const a of BINDABLE_ACTIONS) expect(ACTION_COMMANDS[a], a).toBeDefined();
   });
 
-  it('maps restart and finish to their own session commands, not core actions', () => {
+  it('maps restart, finish and pause to their own session commands, not core actions', () => {
     expect(ACTION_COMMANDS.restart).toEqual(RESTART_COMMAND);
     expect(ACTION_COMMANDS.finish).toEqual(FINISH_COMMAND);
+    expect(ACTION_COMMANDS.pause).toEqual({ type: 'pause' });
     expect(RESTART_COMMAND).toEqual({ type: 'restart' });
     expect(FINISH_COMMAND).toEqual({ type: 'finish' });
   });
 
-  it('ships with default bindings for all twelve bindable actions', () => {
+  it('ships with default bindings for all thirteen bindable actions', () => {
     for (const a of BINDABLE_ACTIONS) {
       expect(DEFAULT_KEY_BINDINGS[a], a).toBeTruthy();
     }
   });
 
-  it('defaults: restart is R and finish is F (require double-press to confirm)', () => {
+  it('defaults: restart is R, finish is F, pause is P', () => {
     expect(DEFAULT_KEY_BINDINGS.restart).toBe('R');
     expect(DEFAULT_KEY_BINDINGS.finish).toBe('F');
+    expect(DEFAULT_KEY_BINDINGS.pause).toBe('P');
   });
 
   it('defaults: reserve is S, movement stays on arrow keys', () => {

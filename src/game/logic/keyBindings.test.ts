@@ -25,6 +25,10 @@ describe('DEFAULT_KEY_BINDINGS', () => {
       expect(RESERVED_KEYS.has(DEFAULT_KEY_BINDINGS[a]), `${a} uses reserved key ${DEFAULT_KEY_BINDINGS[a]}`).toBe(false);
     }
   });
+
+  it('defaults pause to P', () => {
+    expect(DEFAULT_KEY_BINDINGS.pause).toBe('P');
+  });
 });
 
 describe('assignKey', () => {

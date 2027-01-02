@@ -9,6 +9,7 @@ export type BindableAction =
   | 'vowel'
   | 'consonant'
   | 'filler'
+  | 'pause'
   | 'reserve'
   | 'wildcard'
   | 'freeze'
@@ -26,6 +27,7 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   vowel: 'Q',
   consonant: 'W',
   filler: 'E',
+  pause: 'P',
   reserve: 'S',
   wildcard: 'ONE',
   freeze: 'TWO',
@@ -36,12 +38,15 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
 
 /**
  * All bindable actions in display order.
- * The first six go in the left column of the Controls panel; the last six go in the right column.
+ * The first seven go in the left column of the Controls panel; the last six go in the right column.
  */
 export const BINDABLE_ACTIONS: readonly BindableAction[] = [
-  'left', 'right', 'down', 'vowel', 'consonant', 'filler',
+  'left', 'right', 'down', 'vowel', 'consonant', 'filler', 'pause',
   'reserve', 'wildcard', 'freeze', 'shovel', 'restart', 'finish',
 ];
+
+/** Number of actions in the left column of the Controls panel. */
+export const LEFT_COL_COUNT = 7;
 
 /** Human-readable label for each action, shown in the Controls panel. */
 export const ACTION_LABELS: Record<BindableAction, string> = {
@@ -51,6 +56,7 @@ export const ACTION_LABELS: Record<BindableAction, string> = {
   vowel: 'Vowel',
   consonant: 'Consonant',
   filler: 'Filler',
+  pause: 'Pause',
   reserve: 'Reserve',
   wildcard: 'Wildcard',
   freeze: 'Freeze',
@@ -70,8 +76,12 @@ export function keyDisplay(phaserKey: string): string {
   return MAP[phaserKey] ?? phaserKey;
 }
 
-/** Keys that are always reserved for pause and can never be assigned to a game action. */
-export const RESERVED_KEYS = new Set(['P', 'ESC', 'ESCAPE']);
+/**
+ * Keys that can never be re-assigned because the Controls scene uses them for its own navigation.
+ * ESC cancels key listening and goes Back, so it must stay fixed.
+ * P is now a user-configurable pause binding and is NOT reserved.
+ */
+export const RESERVED_KEYS = new Set(['ESC']);
 
 /**
  * Assigns `newKey` to `action`, displacing any other action that already held that key.

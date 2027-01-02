@@ -61,6 +61,7 @@ export const ACTION_COMMANDS: Record<BindableAction, Command> = {
   vowel: BUTTON_COMMANDS.vowel,
   consonant: BUTTON_COMMANDS.consonant,
   filler: BUTTON_COMMANDS.filler,
+  pause: PAUSE_COMMAND,
   reserve: BUTTON_COMMANDS.reserve,
   wildcard: BUTTON_COMMANDS.wildcard,
   freeze: BUTTON_COMMANDS.freeze,

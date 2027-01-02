@@ -32,6 +32,7 @@ export class Tutorial extends Phaser.Scene {
   private ring!: FocusRing;
   private pauseMenu!: PauseMenu;
   private reduced = false;
+  private downHeld = false;
 
   constructor() {
     super('Tutorial');
@@ -73,10 +74,15 @@ export class Tutorial extends Phaser.Scene {
     if (!kb) return;
     kb.addCapture(CAPTURED_KEYS);
 
-    // Space is a secondary drop key — always active.
-    kb.on('keydown-SPACE', () => this.press(BUTTON_COMMANDS.down));
-    // Pause (P, Esc) is always bound; the tutorial session ignores it.
-    kb.on('keydown-P', () => this.press(PAUSE_COMMAND));
+    // Space is a secondary drop key — uses the same downHeld logic as the main drop key.
+    kb.on('keydown-SPACE', (event: KeyboardEvent) => {
+      if (event.repeat && !this.downHeld) return;
+      this.downHeld = true;
+      this.press(BUTTON_COMMANDS.down);
+    });
+    kb.on('keyup-SPACE', () => { this.downHeld = false; });
+
+    // ESC is always a fallback pause (the tutorial session ignores it).
     kb.on('keydown-ESC', () => this.press(PAUSE_COMMAND));
 
     const bindings = currentSettings(storage).keyBindings;
@@ -90,8 +96,20 @@ export class Tutorial extends Phaser.Scene {
       kb.on(`keydown-${rightKey}`, () => this.steer('right', true));
       kb.on(`keyup-${rightKey}`, () => this.steer('right', false));
     }
+
+    // Down key: same hold-clearing logic as Play.ts.
+    const downKey = bindings.down;
+    if (downKey) {
+      kb.on(`keydown-${downKey}`, (event: KeyboardEvent) => {
+        if (event.repeat && !this.downHeld) return;
+        this.downHeld = true;
+        this.press(BUTTON_COMMANDS.down);
+      });
+      kb.on(`keyup-${downKey}`, () => { this.downHeld = false; });
+    }
+
     for (const action of BINDABLE_ACTIONS) {
-      if (action === 'left' || action === 'right') continue;
+      if (action === 'left' || action === 'right' || action === 'down') continue;
       const key = bindings[action];
       if (!key) continue;
       kb.on(`keydown-${key}`, () => this.press(ACTION_COMMANDS[action]));
@@ -100,16 +118,23 @@ export class Tutorial extends Phaser.Scene {
     this.game.events.on('blur', () => {
       this.steer('left', false);
       this.steer('right', false);
+      this.downHeld = false;
     });
   }
 
-  private steer(dir: 'left' | 'right', down: boolean): void {
-    if (down) this.handle(this.session.steerDown(dir));
+  private steer(dir: 'left' | 'right', buttonDown: boolean): void {
+    if (buttonDown) this.handle(this.session.steerDown(dir));
     else this.session.steerUp(dir);
   }
 
   private handle(update: TutorialUpdate): void {
-    for (const event of update.events) this.play(event);
+    for (const event of update.events) {
+      this.play(event);
+      if (event.type === 'landed') {
+        this.downHeld = false;
+        this.controls.releaseDown();
+      }
+    }
     if (this.session.left) return;
     if (update.redraw !== 'none') this.refresh(update.redraw === 'animated');
   }

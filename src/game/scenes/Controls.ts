@@ -3,7 +3,7 @@ import { audio } from '../../audio';
 import * as storage from '../../storage';
 import type { ModeId } from '../../storage';
 import { CAPTURED_KEYS } from '../logic/controls';
-import { ACTION_LABELS, assignKey, BINDABLE_ACTIONS, codeToKey, DEFAULT_KEY_BINDINGS, keyDisplay, missingActions, RESERVED_KEYS } from '../logic/keyBindings';
+import { ACTION_LABELS, assignKey, BINDABLE_ACTIONS, codeToKey, DEFAULT_KEY_BINDINGS, keyDisplay, LEFT_COL_COUNT, missingActions, RESERVED_KEYS } from '../logic/keyBindings';
 import type { BindableAction, KeyBindings } from '../logic/keyBindings';
 import { changeKeyBindings, changeSetting, currentSettings, settingLabel } from '../logic/settings';
 import type { SettingKey } from '../logic/settings';
@@ -65,8 +65,8 @@ export class Controls extends Phaser.Scene {
     const { bindingsStart, rowH, colW, colGap, colX, badgeW, badgeH } = CONTROLS_LAYOUT;
 
     BINDABLE_ACTIONS.forEach((action, idx) => {
-      const col = idx < 6 ? 0 : 1;        // first six in left column, last six in right column
-      const row = idx < 6 ? idx : idx - 6;
+      const col = idx < LEFT_COL_COUNT ? 0 : 1;
+      const row = idx < LEFT_COL_COUNT ? idx : idx - LEFT_COL_COUNT;
       const x = colX[col];
       const y = bindingsStart + row * rowH;
       const centerY = y + rowH / 2;
@@ -89,8 +89,8 @@ export class Controls extends Phaser.Scene {
       this.badgeButtons.set(action, badge);
     });
 
-    // ── Divider line under bindings ────────────────────────────────────────
-    const dividerY = bindingsStart + 6 * rowH + 8;
+    // ── Divider line under bindings (under the taller left column) ────────
+    const dividerY = bindingsStart + LEFT_COL_COUNT * rowH + 8;
     const g = this.add.graphics();
     g.lineStyle(1, hex(PALETTE.line), 0.6);
     g.lineBetween(CONTROLS_LAYOUT.colX[0], dividerY, CONTROLS_LAYOUT.colX[0] + colW * 2 + colGap, dividerY);

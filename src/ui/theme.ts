@@ -224,6 +224,7 @@ export const SETTINGS_LAYOUT = {
 /**
  * The Controls panel: Sound/Motion/Swipe toggles, then a two-column grid of key-binding rows,
  * then a Save button (only enabled when no binding is missing), then a Back button.
+ * Left column: 7 actions (rows 0-6). Right column: 6 actions (rows 0-5).
  */
 export const CONTROLS_LAYOUT = (() => {
   const contentW = GAME_W - PAD_X * 2;
@@ -233,6 +234,8 @@ export const CONTROLS_LAYOUT = (() => {
   const badgeH = 32;
   const rowH = TOUCH; // 44 — meets the touch-target rule
   const bindingsStart = 154;
+  // The left column has 7 rows; save starts 16 px below the taller column.
+  const saveY = bindingsStart + 7 * rowH + 16; // 154 + 308 + 16 = 478
 
   return {
     titleY: 35,
@@ -248,8 +251,8 @@ export const CONTROLS_LAYOUT = (() => {
     /** Left edge of each column. */
     colX: [PAD_X, PAD_X + colW + colGap] as [number, number],
     /** Save key bindings (full width). Disabled while any binding is missing. */
-    save: { x: PAD_X, y: 440, w: contentW, h: 44 } as Rect,
-    back: { x: PAD_X, y: 580, w: contentW, h: 44 } as Rect,
+    save: { x: PAD_X, y: saveY, w: contentW, h: 44 } as Rect,
+    back: { x: PAD_X, y: 590, w: contentW, h: 44 } as Rect,
   } as const;
 })();
 
